@@ -25,7 +25,11 @@ interface BridgeResponse {
   db?: DatabaseSchema;
 }
 
-const REQUEST_TIMEOUT_MS = 55000;
+const IS_SERVERLESS_RUNTIME = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL,
+);
+const REQUEST_TIMEOUT_MS = IS_SERVERLESS_RUNTIME ? 20000 : 55000;
+const DEFAULT_BRIDGE_RETRIES = IS_SERVERLESS_RUNTIME ? 2 : 3;
 const AUTO_SYNC_DEBOUNCE_MS = 1800;
 const AUTO_PULL_INTERVAL_MS = AUTO_PULL_INTERVAL_SEC * 1000;
 const PRE_MUTATION_REFRESH_MS = 8000;
@@ -498,7 +502,7 @@ async function callSheetBridgeOnce(
 async function callSheetBridge(
   cfg: Pick<EffectiveSheetDbConfig, 'bridgeUrl' | 'secret'>,
   payload: Record<string, unknown>,
-  maxAttempts = 3,
+  maxAttempts = DEFAULT_BRIDGE_RETRIES,
 ): Promise<BridgeResponse> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {

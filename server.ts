@@ -7372,13 +7372,6 @@ async function startServer() {
     });
   }
 
-  // Initialize centralized Google Sheet DB sync hook & hydrate BEFORE serving traffic
-  try {
-    await initCentralizedGoogleSheetDb();
-  } catch {
-    // Non-fatal on startup; middleware will enforce hydration before any write
-  }
-
   // Run 48-hour roster auto-finalization check ONLY when hydrated (never on stale unhydrated data)
   const runSafeDeadlineSweep = () => {
     try {
@@ -7391,12 +7384,21 @@ async function startServer() {
       // Non-fatal periodic sweep
     }
   };
-  runSafeDeadlineSweep();
-  setInterval(runSafeDeadlineSweep, 60 * 1000);
 
+  // Bind port immediately so Cloud Run / load balancer health checks never receive 502,
+  // while hydrating Master Google Sheet concurrently (API middleware awaits hydration before serving traffic).
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Roster & Attendance Desk (Vertex Global Services) server listening on http://localhost:${PORT}`);
   });
+
+  void initCentralizedGoogleSheetDb()
+    .then(() => {
+      runSafeDeadlineSweep();
+    })
+    .catch(() => {
+      // Middleware enforces hydration before any API read/write
+    });
+  setInterval(runSafeDeadlineSweep, 60 * 1000);
 
   // Flush any pending cloud writes cleanly before container shutdown / republish
   const handleShutdown = async (signal: string) => {

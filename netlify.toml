@@ -6,6 +6,7 @@
 [functions]
   node_bundler = "esbuild"
   external_node_modules = ["vite"]
+  included_files = ["data/sheet-db-config.json"]
 
 [[redirects]]
   from = "/api/*"

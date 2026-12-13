@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 /**
  * =============================================================================
@@ -22,18 +21,26 @@ const FALLBACK_HARDCODED_BRIDGE_SECRET = '';
 const IS_SERVERLESS = Boolean(
   process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL,
 );
-const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
-const BUNDLED_DATA_DIR = path.resolve(MODULE_DIR, '..', 'data');
 const DATA_DIR = IS_SERVERLESS
   ? path.resolve('/tmp', 'roster-desk-data')
   : path.resolve(process.cwd(), 'data');
 const CONFIG_PATH = path.resolve(DATA_DIR, 'sheet-db-config.json');
 const BUNDLED_CONFIG_CANDIDATES = Array.from(
-  new Set([
-    CONFIG_PATH,
-    path.resolve(process.cwd(), 'data', 'sheet-db-config.json'),
-    path.resolve(BUNDLED_DATA_DIR, 'sheet-db-config.json'),
-  ]),
+  new Set(
+    [
+      CONFIG_PATH,
+      path.resolve(process.cwd(), 'data', 'sheet-db-config.json'),
+      process.env.LAMBDA_TASK_ROOT
+        ? path.resolve(process.env.LAMBDA_TASK_ROOT, 'data', 'sheet-db-config.json')
+        : '',
+      typeof __dirname === 'string'
+        ? path.resolve(__dirname, '..', 'data', 'sheet-db-config.json')
+        : '',
+      typeof __dirname === 'string'
+        ? path.resolve(__dirname, '..', '..', 'data', 'sheet-db-config.json')
+        : '',
+    ].filter(Boolean),
+  ),
 );
 const ENV_PATH = path.resolve(process.cwd(), '.env');
 
