@@ -1,0 +1,89 @@
+﻿,,,,,,,,,,Mon,Tue,Wed,Thu,Fri,Sat,Sun,
+EMP ID,Name,Email Id,Batch,Team Lead,TL email ID,AM,Vendor,Shift code,Shift,07-Dec-26,08-Dec-26,09-Dec-26,10-Dec-26,11-Dec-26,12-Dec-26,13-Dec-26,
+TVAA1855,Nikhil Varshney,Nikhil.Varshney@thevaani.com,Batch 4,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,A,06:00-15:00,06:00-15:00,06:00-15:00,06:00-15:00,WO,06:00-15:00,06:00-15:00,06:00-15:00,1
+TVAA2339,Prateek rai,prateek.rai@thevaani.com,Batch 9,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,A,06:00-15:00,06:00-15:00,06:00-15:00,WO,06:00-15:00,06:00-15:00,06:00-15:00,06:00-15:00,1
+TVAA2342,Himanshu Sharma,himanshu.sharma@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,A,06:00-15:00,WO,06:00-15:00,06:00-15:00,06:00-15:00,06:00-15:00,06:00-15:00,06:00-15:00,1
+TVAA1862,Kanishka Rana,Kanishka.Rana@thevaani.com,Batch 4,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1379,Lucky Adhikari,Lucky.Adhikari@thevaani.com,Batch 2,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1287,Annu,annu@thevaani.com,Batch 1,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,PL,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1930,Bhoomi Raina,Bhoomi.Raina@thevaani.com,Batch 5,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1931,Gungun Bhat,Gungun.Bhat@thevaani.com,Batch 5,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1286,Deepanshi,deepanshi@thevaani.com,Batch 1,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,PL,09:00-18:00,1
+TVAA1293,Gunjan Singh,gunjan.singh@thevaani.com,Batch 1,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA2006,Namrita Prasad,namrata.prasad@thevaani.com,Batch 6,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1397,Saniya malhotra,Saniya.malhotra@thevaani.com,Batch 2,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1300,Vanshika Pandey,vanshika.pandey@thevaani.com,Batch 1,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA2355,Praveen Sharma,praveen.sharma@thevaani.com,Batch 9,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA2297,Srishti,srishti@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA2298,khushi yadav,khushi.yadav@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,1
+TVAA1664,Sapana Manger,Sapana.Manger@thevaani.com,Batch 3,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1845,Vanshika Bhatia,Vanshika.Bhatia@thevaani.com,Batch 4,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,C,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA2294,Navya Gangvaniya,navya.gangvaniya@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,09:00-18:00,09:00-18:00,09:00-18:00,09:00-18:00,WO,09:00-18:00,09:00-18:00,09:00-18:00,1
+TVAA1847,Kanishka sharma,Kanishka.Sharma@thevaani.com,Batch 4,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA1939,Priyanshu sharma,Priyanshu.Sharma@thevaani.com,Batch 5,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA1283,Mili Das,mili.das@thevaani.com,Batch 1,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,PL,PL,WO,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA2284,Akshay Kumar,akshay.kumar@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA1665,Teesha,Teesha@thevaani.com,Batch 3,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA1670,Riya Ansari,Riya.Ansari@thevaani.com,Batch 3,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA2188,Sarandeep Kaur,sarandeep.kaur@thevaani.com,Batch 7,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA2293,Mitali Sharma,mitali.sharma@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,WO,1
+TVAA2467,Rebecca kerketta,rebecca.kerketta@thevaani.com,Batch 10,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA2468,Sonali,sonali2@thevaani.com,Batch 10,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA2289,Vansh Chugh,vansh.chugh@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA2287,Sarvesh Mahajan,sarvesh.mahajan@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,E,11:00-20:00,11:00-20:00,11:00-20:00,11:00-20:00,WO,11:00-20:00,11:00-20:00,11:00-20:00,1
+TVAA2290,Debashray Dutta,debashray.dutta@thevaani.com,Batch 8,Kashish Negi,kashish.negi@thevaani.com,Abhishek Tahanguriya,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,1
+TVAA2347,Shobhit Pal,shobhit.pal@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA1302,Dhananjay,dhananjay@thevaani.com,Batch 1,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,WO,PL,PL,PL,1
+TVAA1669,Mohammad Shakir,Mohammad.Shakir@thevaani.com,Batch 3,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA1850,Chatan Mayengbam,Chatan.Mayengbam@thevaani.com,Batch 4,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA1856,Devanshu Sarkar,Devanshu.Sarkar@thevaani.com,Batch 4,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,1
+TVAA2470,Shreyash Gupta,shreyash.gupta@thevaani.com,Batch 8,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2341,Robin Kumar,robin.kumar@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2345,Sidak Vohra,sidak.vohra@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2358,Manraj Singh,manraj.singh@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2470,Navin Rajvanshi,navin.rajvanshi@thevaani.com,Batch 10,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2471,Saransh Singh,saransh.singh@thevaani.com,Batch 10,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2190,Ansumaan yadav,ansumaan.yadav@thevaani.com,Batch 7,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2527,Shreyash Verma,shreyash.verma@thevaani.com,Batch 11,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,G,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2530,Shoaib ali,shoaib.ali@thevaani.com,Batch 11,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA1938,Muskan Yadav,(Muskan.Yadav@thevaani.com,#N/A,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,17:00-02:00,17:00-02:00,17:00-02:00,WO,17:00-02:00,17:00-02:00,17:00-02:00,17:00-02:00,1
+TVAA2182,Ankit Priyanshu,ankit.priyanshu@thevaani.com,Batch 7,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA1941,Rohit Chaudhary,Rohit.Chaudhary@thevaani.com,Batch 5,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2286,Suraj Sarkar,suraj.sarkar@thevaani.com,Batch 8,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2299,Aakash Sharma,aakash.sharma@thevaani.com,Batch 8,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2346,Tabis Ali,tabis.ali@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2348,Hardik Dudeja,hardik.dudeja@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2466,Harsh Mehta,harsh.mehta2@thevaani.com,Batch 10,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2372,Harsh Mehta,harsh.mehta2@thevaani.com,Batch 10,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2473,Krish Pal,krish.pal@thevaani.com,Batch 10,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2525,Tarun,tarun@thevaani.com,Batch 11,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,1
+TVAA2526,kevin ,kevin@thevaani.com,Batch 11,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2529,Anipray Srivastava,anipray.srivastava@thevaani.com,Batch 11,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,N,18:30-03:30,18:30-03:30,WO,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,18:30-03:30,1
+TVAA2343,Ansh Nawani,ansh.nawani@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2183,Anshul,anshul@thevaani.com,Batch 7,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2356,Bhupendra singh,bhupendra.singh@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2291,Nitin Singh,nitin.singh@thevaani.com,Batch 8,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,1
+TVAA2194,Raghav Suri,raghav.suri@thevaani.com,Batch 7,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2191,Rishank Shaw,rishank.shaw@thevaani.com,Batch 7,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2353,Sanya,sanya@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2357,Usha Paul,usha.paul@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2469,Soniya shaikh,soniya.shaikh@thevaani.com,Batch 10,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2472,Srishti Gangwar,srishti.gangwar@thevaani.com,Batch 10,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA1380,Shikha,Shikha@thevaani.com,Batch 2,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,PL,21:00-06:00,WO,21:00-06:00,21:00-06:00,1
+TVAA1384,Sejal Verma,Sejal.Verma@thevaani.com,Batch 2,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA1940,Raman Yadav,Raman.Yadav@thevaani.com,Batch 5,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,1
+TVAA1398,Shristi Mishra,Shristi.mishra@thevaani.com,Batch 2,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,1
+TVAA1671,Ankita Kaushik,Ankita.kaushik@thevaani.com,Batch 3,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,1
+TVAA1290,Anurag,anurag@thevaani.com,Batch 1,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA1866,Raunak,RaunakZ@thevaani.com,Batch 4,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,WO,PL,PL,PL,1
+TVAA2186,Jivanshi,jivanshi@thevaani.com,Batch 7,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2296,Chetan Sharma,chetan.sharma@thevaani.com,Batch 8,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2354,Saksham,saksham@thevaani.com,Batch 9,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2181,Adarsh Dixit,adarsh.dixit@thevaani.com,Batch 7,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+TVAA2528,Parth Makhija,parth.makhija@thevaani.com,Batch 11,Jay Shaktawat,jay.shaktawat@thevaani.com,Vaishakh Nair,Vertex,K,21:00-06:00,21:00-06:00,WO,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,21:00-06:00,1
+,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,
+,,,,,,,,,Roster,60,65,66,62,73,80,80,
+,,,,,,,,,wo,21,16,15,19,8,1,1,
+,,,,,,,,,PL,2,1,1,0,2,3,2,
+,,,,,,,,,Roster %,74%,80%,81%,77%,90%,99%,99%,

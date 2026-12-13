@@ -1,0 +1,336 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Eye-Soothing Soft Dove & Cool Light-Gray Neutral Scale */
+  --color-slate-50: #f7f8fa;
+  --color-slate-100: #eef0f3;
+  --color-slate-200: #dfe3e8;
+  --color-slate-300: #cbd1d9;
+  --color-slate-400: #9aa3af;
+  --color-slate-500: #6b7480;
+  --color-slate-600: #525b66;
+  --color-slate-700: #3d454f;
+  --color-slate-800: #2b323b;
+  --color-slate-900: #1f242b;
+  --color-slate-950: #14181e;
+
+  /* Calm Mist-Slate Primary Accent Scale (soft gray-blue, zero glare) */
+  --color-indigo-50: #f2f4f7;
+  --color-indigo-100: #e5e9ef;
+  --color-indigo-200: #ced6e0;
+  --color-indigo-300: #aebac8;
+  --color-indigo-400: #8595a8;
+  --color-indigo-500: #62748a;
+  --color-indigo-600: #4c5e73;
+  --color-indigo-700: #3e4e60;
+  --color-indigo-800: #324050;
+  --color-indigo-900: #283340;
+  --color-indigo-950: #1c242e;
+
+  /* Soft Cloud-Steel Blue Scale */
+  --color-blue-50: #f3f6f9;
+  --color-blue-100: #e6ecf2;
+  --color-blue-200: #cdd8e4;
+  --color-blue-300: #a9bdd0;
+  --color-blue-400: #7f9bb5;
+  --color-blue-500: #5e7e9b;
+  --color-blue-600: #4b6883;
+  --color-blue-700: #3e566d;
+  --color-blue-800: #33475a;
+  --color-blue-900: #2a3a4a;
+  --color-blue-950: #1c2834;
+
+  /* Muted Sage-Gray Green (gentle semantic present/approved state) */
+  --color-teal-50: #f1f6f4;
+  --color-teal-100: #e0ece8;
+  --color-teal-200: #c3dad2;
+  --color-teal-300: #9bc0b4;
+  --color-teal-400: #6fa091;
+  --color-teal-500: #4f8575;
+  --color-teal-600: #3e7061;
+  --color-teal-700: #335c50;
+  --color-teal-800: #2a4c42;
+  --color-teal-900: #233f37;
+  --color-teal-950: #162a24;
+
+  /* Soft Muted Lichen-Emerald */
+  --color-emerald-50: #f2f6f3;
+  --color-emerald-100: #e1ece5;
+  --color-emerald-200: #c4dacd;
+  --color-emerald-400: #6fa083;
+  --color-emerald-500: #518667;
+  --color-emerald-600: #407054;
+  --color-emerald-700: #345c45;
+
+  /* Soft Warm Sand-Amber (low-glare warning/pending) */
+  --color-amber-50: #faf7f0;
+  --color-amber-100: #f3ecdc;
+  --color-amber-200: #e5d6b7;
+  --color-amber-300: #d4bc8c;
+  --color-amber-400: #bf9e60;
+  --color-amber-500: #a6823e;
+  --color-amber-600: #8d6c31;
+  --color-amber-700: #745727;
+  --color-amber-800: #5f4721;
+  --color-amber-900: #4e3b1d;
+
+  /* Muted Dusty Rose-Gray (soft semantic alert/absent/leave) */
+  --color-rose-50: #faf3f4;
+  --color-rose-100: #f3e4e7;
+  --color-rose-200: #e5c9cf;
+  --color-rose-300: #d2a6b0;
+  --color-rose-400: #ba808d;
+  --color-rose-500: #a26070;
+  --color-rose-600: #8c4d5d;
+  --color-rose-700: #753f4d;
+  --color-rose-800: #623541;
+  --color-rose-900: #522d37;
+
+  /* Soft Mist-Lavender Gray */
+  --color-violet-50: #f5f4f8;
+  --color-violet-100: #eae7f0;
+  --color-violet-200: #d6d1e2;
+  --color-violet-400: #9f96b8;
+  --color-violet-500: #82789e;
+  --color-violet-600: #6b6285;
+  --color-violet-700: #58506e;
+  --color-violet-950: #332e42;
+
+  /* Soft Muted Clay-Taupe Orange */
+  --color-orange-500: #b27854;
+  --color-orange-600: #986342;
+  --color-orange-700: #7f5136;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #1f242b;
+    background-color: #eaedf1;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  body {
+    background:
+      radial-gradient(circle at 12% 6%, rgba(255, 255, 255, 0.72), transparent 42%),
+      radial-gradient(circle at 88% 12%, rgba(210, 217, 226, 0.42), transparent 42%),
+      radial-gradient(circle at 50% 100%, rgba(196, 204, 214, 0.28), transparent 48%),
+      #eaedf1;
+    min-height: 100vh;
+    overflow-x: clip;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   Eye-Soothing Soft Light-Gray 3D Surface & Depth System
+   -------------------------------------------------------------------------- */
+
+.surface-3d {
+  background: linear-gradient(180deg, #fafbfc 0%, #f3f5f7 100%);
+  border: 1px solid rgba(154, 163, 175, 0.28);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.92) inset,
+    0 2px 5px rgba(31, 36, 43, 0.04),
+    0 10px 24px -12px rgba(31, 36, 43, 0.09);
+}
+
+.surface-3d-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surface-3d-hover:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.96) inset,
+    0 4px 8px rgba(31, 36, 43, 0.05),
+    0 16px 30px -12px rgba(31, 36, 43, 0.12);
+}
+
+/* Soft Dove Light-Gray Panel (replaces heavy dark blocks for sidebar & hero panels) */
+.surface-3d-light-panel,
+.surface-3d-dark {
+  background: linear-gradient(160deg, #f2f4f7 0%, #e8ecf1 58%, #e1e6ec 100%);
+  border: 1px solid rgba(154, 163, 175, 0.36);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 10px 26px -14px rgba(31, 36, 43, 0.12),
+    0 2px 6px rgba(31, 36, 43, 0.04);
+}
+
+.kpi-3d {
+  background: linear-gradient(180deg, #fafbfc 0%, #f2f4f7 100%);
+  border: 1px solid rgba(154, 163, 175, 0.28);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 -2px 0 rgba(154, 163, 175, 0.16) inset,
+    0 8px 18px -10px rgba(31, 36, 43, 0.1),
+    0 2px 4px rgba(31, 36, 43, 0.04);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kpi-3d:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.98) inset,
+    0 -2px 0 rgba(98, 116, 138, 0.24) inset,
+    0 14px 26px -12px rgba(45, 56, 70, 0.14),
+    0 3px 6px rgba(31, 36, 43, 0.05);
+}
+
+/* Tactile 3D Buttons — Refined Mist-Slate & Light Gray */
+.btn-3d-primary {
+  background: linear-gradient(180deg, #566678 0%, #425161 100%);
+  color: #ffffff;
+  border: 1px solid rgba(50, 64, 80, 0.72);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.22) inset,
+    0 -2px 0 rgba(20, 24, 30, 0.22) inset,
+    0 6px 14px -6px rgba(45, 56, 70, 0.36),
+    0 2px 4px rgba(20, 24, 30, 0.1);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms ease, filter 140ms ease;
+}
+
+.btn-3d-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.26) inset,
+    0 -2px 0 rgba(20, 24, 30, 0.22) inset,
+    0 10px 18px -6px rgba(45, 56, 70, 0.4),
+    0 3px 6px rgba(20, 24, 30, 0.12);
+}
+
+.btn-3d-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 1px 2px rgba(20, 24, 30, 0.24) inset,
+    0 2px 5px -2px rgba(45, 56, 70, 0.3);
+}
+
+.btn-3d-emerald {
+  background: linear-gradient(180deg, #537c70 0%, #41655b 100%);
+  color: #ffffff;
+  border: 1px solid rgba(51, 92, 80, 0.72);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.22) inset,
+    0 -2px 0 rgba(20, 24, 30, 0.18) inset,
+    0 6px 14px -6px rgba(51, 92, 80, 0.32),
+    0 2px 4px rgba(20, 24, 30, 0.08);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+}
+
+.btn-3d-emerald:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.btn-3d-emerald:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-3d-dark {
+  background: linear-gradient(180deg, #4f5863 0%, #3c444e 100%);
+  color: #f7f8fa;
+  border: 1px solid rgba(43, 50, 59, 0.78);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 -2px 0 rgba(0, 0, 0, 0.22) inset,
+    0 6px 14px -6px rgba(31, 36, 43, 0.3);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+}
+
+.btn-3d-dark:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.btn-3d-dark:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-3d-secondary {
+  background: linear-gradient(180deg, #fcfcfd 0%, #eef0f4 100%);
+  color: #2b323b;
+  border: 1px solid rgba(154, 163, 175, 0.44);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.94) inset,
+    0 -1.5px 0 rgba(154, 163, 175, 0.22) inset,
+    0 3px 6px -3px rgba(31, 36, 43, 0.09);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.btn-3d-secondary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #e5e9ee 100%);
+  transform: translateY(-1px);
+}
+
+.btn-3d-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Tactile Shift Block Tile */
+.shift-tile-3d {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.72) inset,
+    0 -1.5px 0 rgba(31, 36, 43, 0.06) inset,
+    0 3px 7px -4px rgba(31, 36, 43, 0.1);
+}
+
+/* Hatched Week Off (WO) pattern for shift grid cells */
+.shift-wo-hatch {
+  background-color: #eef0f3;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    rgba(107, 116, 128, 0.13) 5px,
+    rgba(107, 116, 128, 0.13) 7px
+  );
+}
+
+/* Mobile bottom-safe padding */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Custom subtle scrollbars for high-density roster grid */
+.roster-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.roster-scroll::-webkit-scrollbar-track {
+  background: #e5e8ec;
+  border-radius: 4px;
+}
+.roster-scroll::-webkit-scrollbar-thumb {
+  background: #b0b8c2;
+  border-radius: 4px;
+}
+.roster-scroll::-webkit-scrollbar-thumb:hover {
+  background: #8a94a0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-3d-hover,
+  .kpi-3d,
+  .btn-3d-primary,
+  .btn-3d-emerald,
+  .btn-3d-dark,
+  .btn-3d-secondary {
+    transition: none;
+    transform: none !important;
+  }
+}

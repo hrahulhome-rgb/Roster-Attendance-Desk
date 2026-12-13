@@ -1,0 +1,239 @@
+{
+  "initialized": true,
+  "users": [
+    {
+      "empId": "rahul.hajong@vertexgroupofcompanies.com",
+      "name": "Rahul Hajong",
+      "email": "rahul.hajong@vertexgroupofcompanies.com",
+      "role": "SUPER_ADMIN",
+      "team": "Operations HQ",
+      "tlId": "",
+      "status": "ACTIVE",
+      "passwordHash": "a73da0080799f92dc741714358295d0108807abce5f137dacff651bfe96e73c3f42c4aa33b03d9070772cb3c7d8cbcc98a41293c22fc63e2d67af167dd1d132a",
+      "salt": "f7721be487901fdd6fc1fe682f31cc8c",
+      "mustChangePwd": false,
+      "failedAttempts": 0,
+      "lockedUntil": "",
+      "createdAt": "2026-12-01T20:16:40.782Z",
+      "updatedAt": "2026-12-05T17:40:56.184Z",
+      "designation": "Head of Operations & Admin",
+      "canFinalApprove": true,
+      "canUploadSupportRoster": true,
+      "canApproveLeavePlan": true,
+      "canModifyApprovedLeave": true
+    }
+  ],
+  "rosters": [],
+  "rosterShifts": [],
+  "requests": [],
+  "auditLog": [
+    {
+      "timestamp": "2026-12-05T17:40:56.184Z",
+      "empId": "rahul.hajong@vertexgroupofcompanies.com",
+      "role": "SUPER_ADMIN",
+      "action": "LOGIN",
+      "entityType": "User",
+      "entityId": "rahul.hajong@vertexgroupofcompanies.com",
+      "details": "Signed in with Employee ID and password"
+    },
+    {
+      "timestamp": "2026-12-05T17:30:49.625Z",
+      "empId": "rahul.hajong@vertexgroupofcompanies.com",
+      "role": "SUPER_ADMIN",
+      "action": "LOGIN",
+      "entityType": "User",
+      "entityId": "rahul.hajong@vertexgroupofcompanies.com",
+      "details": "Signed in with Employee ID and password"
+    },
+    {
+      "timestamp": "2026-12-04T20:06:03.871Z",
+      "empId": "rahul.hajong@vertexgroupofcompanies.com",
+      "role": "SUPER_ADMIN",
+      "action": "LOGIN",
+      "entityType": "User",
+      "entityId": "rahul.hajong@vertexgroupofcompanies.com",
+      "details": "Signed in with Employee ID and password"
+    },
+    {
+      "timestamp": "2026-12-04T19:45:27.621Z",
+      "empId": "rahul.hajong@vertexgroupofcompanies.com",
+      "role": "SUPER_ADMIN",
+      "action": "LOGIN",
+      "entityType": "User",
+      "entityId": "rahul.hajong@vertexgroupofcompanies.com",
+      "details": "Signed in with Employee ID and password"
+    },
+    {
+      "timestamp": "2026-12-04T19:02:56.476Z",
+      "empId": "rahul.hajong@vertexgroupofcompanies.com",
+      "role": "SUPER_ADMIN",
+      "action": "LOGIN",
+      "entityType": "User",
+      "entityId": "rahul.hajong@vertexgroupofcompanies.com",
+      "details": "Signed in with Employee ID and password"
+    },
+    {
+      "timestamp": "2026-12-04T18:04:47.167Z",
+      "empId": "rahul.hajong@vertexgroupofcompanies.com",
+      "role": "SUPER_ADMIN",
+      "action": "ISOLATE_DEMO_ACCOUNTS",
+      "entityType": "System",
+      "entityId": "PRODUCTION_INIT",
+      "details": "Moved all 13 demo accounts into Super Admin isolated sandbox. Production database & Master Google Sheet now contain only Super Admin; additional staff will be registered by Super Admin."
+    }
+  ],
+  "shiftCodes": [
+    {
+      "code": "WO",
+      "label": "Week Off",
+      "type": "WO",
+      "start": "",
+      "end": "",
+      "colour": "#E2E8F0"
+    },
+    {
+      "code": "L",
+      "label": "Leave",
+      "type": "LEAVE",
+      "start": "",
+      "end": "",
+      "colour": "#FEE2E2"
+    },
+    {
+      "code": "CO",
+      "label": "Comp Off",
+      "type": "COMP_OFF",
+      "start": "",
+      "end": "",
+      "colour": "#FEF3C7"
+    },
+    {
+      "code": "07:00-16:00",
+      "label": "Morning Shift",
+      "type": "WORK",
+      "start": "07:00",
+      "end": "16:00",
+      "colour": "#DBEAFE"
+    },
+    {
+      "code": "09:00-18:00",
+      "label": "General Day",
+      "type": "WORK",
+      "start": "09:00",
+      "end": "18:00",
+      "colour": "#E0F2FE"
+    },
+    {
+      "code": "11:00-20:00",
+      "label": "Mid-Day Shift",
+      "type": "WORK",
+      "start": "11:00",
+      "end": "20:00",
+      "colour": "#CCFBF1"
+    },
+    {
+      "code": "14:00-23:00",
+      "label": "Evening Shift",
+      "type": "WORK",
+      "start": "14:00",
+      "end": "23:00",
+      "colour": "#EDE9FE"
+    },
+    {
+      "code": "22:00-07:00",
+      "label": "Night Shift",
+      "type": "WORK",
+      "start": "22:00",
+      "end": "07:00",
+      "colour": "#1E293B"
+    },
+    {
+      "code": "PL",
+      "label": "Planned Leave",
+      "type": "LEAVE",
+      "start": "",
+      "end": "",
+      "colour": "#FFE4E6"
+    }
+  ],
+  "settings": {
+    "SUPER_ADMIN_EMAIL": "rahul.hajong@vertexgroupofcompanies.com",
+    "SUPER_ADMIN_EMPID": "rahul.hajong@vertexgroupofcompanies.com",
+    "AUTH_MODE": "BOTH",
+    "ORG_NAME": "Vertex Global Services",
+    "SEND_EMAILS": "TRUE",
+    "MAX_ROSTER_DAYS": "31",
+    "MIN_ON_FLOOR": "6",
+    "TIMEZONE": "Asia/Kolkata"
+  },
+  "notifications": [],
+  "userAlerts": [],
+  "attendance": [],
+  "leavePlans": [],
+  "attendanceCodes": [
+    {
+      "code": "PRESENT",
+      "short": "P",
+      "label": "Present",
+      "category": "PRESENT",
+      "colour": "#29725F",
+      "showQuick": true
+    },
+    {
+      "code": "WFH",
+      "short": "WFH",
+      "label": "WFH",
+      "category": "PRESENT",
+      "colour": "#35677B",
+      "showQuick": true
+    },
+    {
+      "code": "LATE",
+      "short": "LATE",
+      "label": "Late",
+      "category": "LATE",
+      "colour": "#B5822A",
+      "showQuick": true
+    },
+    {
+      "code": "HALF_DAY",
+      "short": "HD",
+      "label": "Half Day",
+      "category": "HALF_DAY",
+      "colour": "#A35D34",
+      "showQuick": true
+    },
+    {
+      "code": "ABSENT",
+      "short": "A",
+      "label": "Absent",
+      "category": "ABSENT",
+      "colour": "#9D4459",
+      "showQuick": true
+    },
+    {
+      "code": "LEAVE",
+      "short": "L",
+      "label": "Leave",
+      "category": "LEAVE",
+      "colour": "#B4566C",
+      "showQuick": true
+    },
+    {
+      "code": "WO",
+      "short": "WO",
+      "label": "Week Off",
+      "category": "OFF",
+      "colour": "#445751",
+      "showQuick": true
+    },
+    {
+      "code": "COMP_OFF",
+      "short": "CO",
+      "label": "Comp Off",
+      "category": "OFF",
+      "colour": "#65568A",
+      "showQuick": false
+    }
+  ]
+}

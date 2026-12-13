@@ -1,0 +1,6 @@
+{
+  "name": "Roster Desk",
+  "description": "Call centre roster management web app with 5-role RBAC, interactive shift grid, change request workflows, audit logging, and exportable Google Apps Script deployment kit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

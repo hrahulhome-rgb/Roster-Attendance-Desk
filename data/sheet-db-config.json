@@ -1,0 +1,29 @@
+{
+  "spreadsheetId": "19PrZcv6HqpPBY6B3hH7jgLryVJ1NXBVb48hublRU-UM",
+  "bridgeUrl": "https://script.google.com/macros/s/AKfycbzOM5rUYogCCRYXzEncb8JxsqFqlUMUKjJZfZV-M99lVztxs02Ojrn2k2IBWLRQYRw9/exec",
+  "secret": "VGS_6956a1e3d108f78a0ae3ef27108261ed5ef1b4515596746d",
+  "pendingSecret": "",
+  "autoSync": true,
+  "spreadsheetName": "Vertex Global Services — Roster & Attendance Master DB",
+  "lockedBy": "Super Admin (Hardcoded via Web App URL)",
+  "lockedAt": "2026-12-04T17:03:00.443Z",
+  "lastPushAt": "2026-12-04T18:04:49.421Z",
+  "lastPullAt": "2026-12-13T20:02:43.252Z",
+  "lastKnownSheetUpdatedAt": "2026-12-13T19:52:55.772Z",
+  "lastStatus": "SYNCED",
+  "lastError": "",
+  "tabCounts": {
+    "Users": 101,
+    "Rosters": 0,
+    "RosterShifts": 0,
+    "Requests": 0,
+    "LeavePlans": 0,
+    "Attendance": 0,
+    "ShiftCodes": 9,
+    "AttendanceCodes": 8,
+    "Settings": 8,
+    "AuditLog": 11,
+    "UserAlerts": 1,
+    "Notifications": 0
+  }
+}
