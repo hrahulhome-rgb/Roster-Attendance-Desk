@@ -8,8 +8,8 @@
   "lockedBy": "Super Admin (Hardcoded via Web App URL)",
   "lockedAt": "2026-12-04T17:03:00.443Z",
   "lastPushAt": "2026-12-04T18:04:49.421Z",
-  "lastPullAt": "2026-12-13T20:02:43.252Z",
-  "lastKnownSheetUpdatedAt": "2026-12-13T19:52:55.772Z",
+  "lastPullAt": "2026-12-13T21:17:18.906Z",
+  "lastKnownSheetUpdatedAt": "2026-12-13T21:05:23.017Z",
   "lastStatus": "SYNCED",
   "lastError": "",
   "tabCounts": {
@@ -22,7 +22,7 @@
     "ShiftCodes": 9,
     "AttendanceCodes": 8,
     "Settings": 8,
-    "AuditLog": 11,
+    "AuditLog": 14,
     "UserAlerts": 1,
     "Notifications": 0
   }

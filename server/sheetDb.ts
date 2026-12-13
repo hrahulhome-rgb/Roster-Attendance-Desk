@@ -25,18 +25,40 @@ interface BridgeResponse {
   db?: DatabaseSchema;
 }
 
-const REQUEST_TIMEOUT_MS = 28000;
+const REQUEST_TIMEOUT_MS = 55000;
 const AUTO_SYNC_DEBOUNCE_MS = 1800;
 const AUTO_PULL_INTERVAL_MS = AUTO_PULL_INTERVAL_SEC * 1000;
+const PRE_MUTATION_REFRESH_MS = 8000;
+const FAILED_PUSH_RETRY_MS = 10000;
 
 let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let retryPushTimer: ReturnType<typeof setTimeout> | null = null;
 let syncInFlight = false;
 let pendingResync = false;
+let pushInFlightPromise: Promise<void> | null = null;
 let localMutationSeq = 0;
+let lastSyncedMutationSeq = 0;
+let lastCloudTouchMs = 0;
 
 let pullInFlight = false;
 let autoPullTimer: ReturnType<typeof setInterval> | null = null;
 let lastKnownSheetUpdatedAt = '';
+let initialHydrationSucceeded = false;
+let initialHydrationPromise: Promise<boolean> | null = null;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isPermanentBridgeError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return (
+    msg.includes('Unauthorized:') ||
+    msg.includes('invalid bridge secret') ||
+    msg.includes('sign-in page') ||
+    msg.includes('not configured yet')
+  );
+}
 
 function isRemoteStrictlyNewer(remoteIso: string, localIso: string): boolean {
   const r = String(remoteIso || '').trim();
@@ -52,8 +74,70 @@ function isRemoteStrictlyNewer(remoteIso: string, localIso: string): boolean {
   return r > l;
 }
 
+export function getLocalMutationSeq(): number {
+  return localMutationSeq;
+}
+
+export function isCloudHydrated(): boolean {
+  return initialHydrationSucceeded;
+}
+
+export function hasUnsyncedLocalChanges(): boolean {
+  return (
+    localMutationSeq > lastSyncedMutationSeq ||
+    syncInFlight ||
+    pendingResync ||
+    autoSyncTimer !== null
+  );
+}
+
 function hasPendingLocalPush(): boolean {
-  return syncInFlight || pendingResync || autoSyncTimer !== null;
+  return hasUnsyncedLocalChanges();
+}
+
+export function markCloudHydrated(): void {
+  initialHydrationSucceeded = true;
+  lastSyncedMutationSeq = localMutationSeq;
+  lastCloudTouchMs = Date.now();
+}
+
+export function resetCloudSyncState(): void {
+  stopAutoPullLoop();
+  initialHydrationSucceeded = false;
+  initialHydrationPromise = null;
+  lastSyncedMutationSeq = localMutationSeq;
+  lastCloudTouchMs = 0;
+}
+
+function dbHasMeaningfulProductionData(db: DatabaseSchema): boolean {
+  return (
+    (Array.isArray(db.users) && db.users.length > 1) ||
+    (Array.isArray(db.rosters) && db.rosters.length > 0) ||
+    (Array.isArray(db.rosterShifts) && db.rosterShifts.length > 0) ||
+    (Array.isArray(db.requests) && db.requests.length > 0) ||
+    (Array.isArray(db.leavePlans) && db.leavePlans.length > 0) ||
+    (Array.isArray(db.attendance) && db.attendance.length > 0)
+  );
+}
+
+function scheduleRetryPush(delayMs = FAILED_PUSH_RETRY_MS): void {
+  const cfg = getEffectiveSheetDbConfig();
+  if (!cfg.configured || !initialHydrationSucceeded) return;
+  if (retryPushTimer) return;
+  retryPushTimer = setTimeout(() => {
+    retryPushTimer = null;
+    if (localMutationSeq > lastSyncedMutationSeq) {
+      void flushPendingSheetSyncNow().catch((err) => {
+        console.error(
+          '[GoogleSheetDB] Scheduled retry push failed:',
+          err instanceof Error ? err.message : err,
+        );
+      });
+    }
+  }, delayMs);
+  if (typeof retryPushTimer.unref === 'function') {
+    retryPushTimer.unref();
+  }
 }
 
 function str(v: unknown): string {
@@ -359,7 +443,7 @@ export function buildSheetTables(db: DatabaseSchema): Record<string, string[][]>
   };
 }
 
-async function callSheetBridge(
+async function callSheetBridgeOnce(
   cfg: Pick<EffectiveSheetDbConfig, 'bridgeUrl' | 'secret'>,
   payload: Record<string, unknown>,
 ): Promise<BridgeResponse> {
@@ -409,6 +493,26 @@ async function callSheetBridge(
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function callSheetBridge(
+  cfg: Pick<EffectiveSheetDbConfig, 'bridgeUrl' | 'secret'>,
+  payload: Record<string, unknown>,
+  maxAttempts = 3,
+): Promise<BridgeResponse> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await callSheetBridgeOnce(cfg, payload);
+    } catch (err) {
+      lastError = err;
+      if (attempt >= maxAttempts || isPermanentBridgeError(err)) {
+        throw err;
+      }
+      await sleep(1200 * attempt);
+    }
+  }
+  throw lastError;
 }
 
 function updateSyncTelemetry(patch: {
@@ -488,7 +592,7 @@ export async function testGoogleSheetConnection(override?: {
     ? { bridgeUrl: override.bridgeUrl, secret: override.secret }
     : { bridgeUrl: effective.bridgeUrl, secret: effective.secret };
 
-  const res = await callSheetBridge(cfg, { action: 'ping' });
+  const res = await callSheetBridge(cfg, { action: 'ping' }, 2);
 
   if (
     override?.spreadsheetId &&
@@ -520,7 +624,10 @@ export async function testGoogleSheetConnection(override?: {
   };
 }
 
-export async function pushDbToGoogleSheet(dbOverride?: DatabaseSchema): Promise<{
+export async function pushDbToGoogleSheet(
+  dbOverride?: DatabaseSchema,
+  options?: { allowBeforeHydration?: boolean },
+): Promise<{
   syncedAt: string;
   spreadsheetName: string;
   tabCounts: Record<string, number>;
@@ -528,6 +635,17 @@ export async function pushDbToGoogleSheet(dbOverride?: DatabaseSchema): Promise<
   const cfg = getEffectiveSheetDbConfig();
   if (!cfg.configured) {
     throw new Error('Centralized Google Sheet database is not configured yet.');
+  }
+
+  // HARD SAFETY GUARD: Never allow a freshly started / republished container with
+  // an unhydrated local file (or 1-user seed) to overwrite the Master Google Sheet.
+  if (!initialHydrationSucceeded && !options?.allowBeforeHydration) {
+    const hydrated = await ensureCloudHydrated({ maxAttempts: 2 });
+    if (!hydrated) {
+      throw new Error(
+        'Blocked automatic push because initial sync from the Master Google Sheet has not completed yet. Stored records remain protected.',
+      );
+    }
   }
 
   const db = dbOverride || loadDb();
@@ -542,6 +660,8 @@ export async function pushDbToGoogleSheet(dbOverride?: DatabaseSchema): Promise<
     });
     const syncedAt = res.syncedAt || new Date().toISOString();
     lastKnownSheetUpdatedAt = syncedAt;
+    lastCloudTouchMs = Date.now();
+    initialHydrationSucceeded = true;
     updateSyncTelemetry({
       spreadsheetName: res.spreadsheetName || cfg.spreadsheetName,
       lastPushAt: syncedAt,
@@ -589,8 +709,11 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
     throw new Error('Centralized Google Sheet database is not configured yet.');
   }
 
-  // Never race an active or queued local push during automatic background polling
+  // Never race an active/queued/unsynced local push during automatic polling
   if (onlyIfNewer && (hasPendingLocalPush() || pullInFlight)) {
+    if (localMutationSeq > lastSyncedMutationSeq && !syncInFlight && !autoSyncTimer) {
+      scheduleRetryPush(1000);
+    }
     return {
       empty: false,
       applied: false,
@@ -607,15 +730,16 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
   try {
     const res = await callSheetBridge(cfg, { action: 'pull' });
     const nowIso = new Date().toISOString();
+    lastCloudTouchMs = Date.now();
     if (res.empty || !res.db) {
+      initialHydrationSucceeded = true;
       updateSyncTelemetry({
         spreadsheetName: res.spreadsheetName || cfg.spreadsheetName,
         lastPullAt: nowIso,
         lastStatus: 'SYNCED',
         lastError: '',
       });
-      if (onlyIfNewer && !hasPendingLocalPush()) {
-        // Sheet snapshot is empty — automatically seed it from the live database
+      if (onlyIfNewer && !hasPendingLocalPush() && dbHasMeaningfulProductionData(loadDb())) {
         scheduleAutoSyncToGoogleSheet();
       }
       return {
@@ -650,6 +774,7 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
       }
 
       if (!isRemoteStrictlyNewer(remoteUpdatedAt, knownUpdatedAt)) {
+        initialHydrationSucceeded = true;
         updateSyncTelemetry({
           spreadsheetName: res.spreadsheetName || cfg.spreadsheetName,
           lastPullAt: nowIso,
@@ -674,6 +799,8 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
       }
       replaceLoadedDb(res.db as DatabaseSchema);
       lastKnownSheetUpdatedAt = remoteUpdatedAt || nowIso;
+      initialHydrationSucceeded = true;
+      lastSyncedMutationSeq = localMutationSeq;
       applied = true;
     });
 
@@ -721,24 +848,201 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
   }
 }
 
-async function flushAutoSync(): Promise<void> {
-  if (syncInFlight) {
-    pendingResync = true;
-    return;
-  }
+/**
+ * Deduplicated initial hydration from the Master Google Sheet.
+ * Retries automatically so transient cold-start glitches on Cloud Run / republish
+ * never leave the container serving or pushing a stale local snapshot.
+ */
+export async function ensureCloudHydrated(options?: { maxAttempts?: number }): Promise<boolean> {
+  const cfg = getEffectiveSheetDbConfig();
+  if (!cfg.configured) return true;
+  if (initialHydrationSucceeded) return true;
+  if (initialHydrationPromise) return initialHydrationPromise;
+
+  const maxAttempts = Math.max(1, options?.maxAttempts ?? 3);
+  initialHydrationPromise = (async () => {
+    lastKnownSheetUpdatedAt = cfg.lastKnownSheetUpdatedAt || cfg.lastPushAt || '';
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const pulled = await pullDbFromGoogleSheet();
+        if (pulled.empty) {
+          const currentLocal = loadDb();
+          if (dbHasMeaningfulProductionData(currentLocal)) {
+            await pushDbToGoogleSheet(currentLocal, { allowBeforeHydration: true });
+            console.log(
+              `[GoogleSheetDB] Seeded empty Master Google Sheet "${pulled.spreadsheetName}" with current database (${currentLocal.users.length} users, ${currentLocal.rosters.length} rosters).`,
+            );
+          } else {
+            console.log(
+              `[GoogleSheetDB] Master Google Sheet "${pulled.spreadsheetName}" is connected and ready (empty initial snapshot).`,
+            );
+          }
+        } else {
+          console.log(
+            `[GoogleSheetDB] Hydrated centralized database from Master Google Sheet "${pulled.spreadsheetName}" (${pulled.usersCount} users, ${pulled.rostersCount} rosters).`,
+          );
+        }
+        initialHydrationSucceeded = true;
+        lastSyncedMutationSeq = localMutationSeq;
+        lastCloudTouchMs = Date.now();
+        return true;
+      } catch (err) {
+        console.warn(
+          `[GoogleSheetDB] Hydration attempt ${attempt}/${maxAttempts} failed:`,
+          err instanceof Error ? err.message : err,
+        );
+        if (attempt < maxAttempts && !isPermanentBridgeError(err)) {
+          await sleep(1500 * attempt);
+        } else {
+          break;
+        }
+      }
+    }
+    return false;
+  })().finally(() => {
+    initialHydrationPromise = null;
+  });
+
+  return initialHydrationPromise;
+}
+
+/**
+ * Ensures read requests always observe hydrated cloud data after cold start / republish,
+ * and refreshes periodically if Cloud Run paused background timers while idle.
+ */
+export async function refreshCloudBeforeRead(): Promise<void> {
   const cfg = getEffectiveSheetDbConfig();
   if (!cfg.configured) return;
 
+  if (!initialHydrationSucceeded) {
+    await ensureCloudHydrated({ maxAttempts: 3 });
+    return;
+  }
+
+  const now = Date.now();
+  if (
+    now - lastCloudTouchMs >= AUTO_PULL_INTERVAL_MS &&
+    !hasUnsyncedLocalChanges() &&
+    !pullInFlight
+  ) {
+    lastCloudTouchMs = now;
+    try {
+      await pullDbFromGoogleSheet({ onlyIfNewer: true });
+    } catch (err) {
+      console.warn(
+        '[GoogleSheetDB] On-demand read refresh skipped:',
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+}
+
+/**
+ * Ensures any mutating request operates on hydrated, up-to-date cloud state.
+ * Refuses mutations if configured cloud DB has never hydrated (preventing stale container overwrites).
+ */
+export async function refreshCloudBeforeMutation(): Promise<void> {
+  const cfg = getEffectiveSheetDbConfig();
+  if (!cfg.configured) return;
+
+  if (!initialHydrationSucceeded) {
+    const ok = await ensureCloudHydrated({ maxAttempts: 3 });
+    if (!ok) {
+      throw new Error(
+        'Unable to reach the centralized Master Google Sheet right now. Your change was paused to protect existing stored records—please retry in a moment.',
+      );
+    }
+    return;
+  }
+
+  const now = Date.now();
+  if (
+    now - lastCloudTouchMs >= PRE_MUTATION_REFRESH_MS &&
+    !hasUnsyncedLocalChanges() &&
+    !pullInFlight
+  ) {
+    try {
+      await pullDbFromGoogleSheet({ onlyIfNewer: true });
+    } catch (err) {
+      console.warn(
+        '[GoogleSheetDB] Pre-mutation cloud freshness check skipped:',
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+}
+
+async function runSinglePushAttempt(): Promise<void> {
+  const cfg = getEffectiveSheetDbConfig();
+  if (!cfg.configured) return;
+
+  const seqAtStart = localMutationSeq;
+  if (seqAtStart <= lastSyncedMutationSeq && !pendingResync) {
+    return;
+  }
+
   syncInFlight = true;
+  pendingResync = false;
   try {
     await pushDbToGoogleSheet(loadDb());
+    lastSyncedMutationSeq = Math.max(lastSyncedMutationSeq, seqAtStart);
+    if (retryPushTimer) {
+      clearTimeout(retryPushTimer);
+      retryPushTimer = null;
+    }
   } catch (err) {
-    console.error('[GoogleSheetDB] Background auto-push failed:', err instanceof Error ? err.message : err);
+    scheduleRetryPush(FAILED_PUSH_RETRY_MS);
+    throw err;
   } finally {
     syncInFlight = false;
-    if (pendingResync) {
-      pendingResync = false;
-      scheduleAutoSyncToGoogleSheet();
+  }
+}
+
+async function flushAutoSync(options?: { targetSeq?: number; throwOnError?: boolean }): Promise<void> {
+  const cfg = getEffectiveSheetDbConfig();
+  if (!cfg.configured) return;
+
+  const desiredSeq = options?.targetSeq ?? localMutationSeq;
+
+  while (true) {
+    if (pushInFlightPromise) {
+      pendingResync = localMutationSeq > lastSyncedMutationSeq;
+      try {
+        await pushInFlightPromise;
+      } catch (err) {
+        if (options?.throwOnError && desiredSeq > lastSyncedMutationSeq) {
+          throw err;
+        }
+        return;
+      }
+      if (lastSyncedMutationSeq >= desiredSeq && localMutationSeq <= lastSyncedMutationSeq) {
+        return;
+      }
+      continue;
+    }
+
+    if (localMutationSeq <= lastSyncedMutationSeq && !pendingResync) {
+      return;
+    }
+
+    const activePromise = runSinglePushAttempt();
+    pushInFlightPromise = activePromise;
+    try {
+      await activePromise;
+    } catch (err) {
+      console.error('[GoogleSheetDB] Cloud push failed:', err instanceof Error ? err.message : err);
+      if (options?.throwOnError) {
+        throw err;
+      }
+      return;
+    } finally {
+      if (pushInFlightPromise === activePromise) {
+        pushInFlightPromise = null;
+      }
+    }
+
+    if (localMutationSeq <= lastSyncedMutationSeq) {
+      return;
     }
   }
 }
@@ -753,6 +1057,9 @@ export function scheduleAutoSyncToGoogleSheet(): void {
     autoSyncTimer = null;
     void flushAutoSync();
   }, AUTO_SYNC_DEBOUNCE_MS);
+  if (typeof autoSyncTimer.unref === 'function') {
+    autoSyncTimer.unref();
+  }
 }
 
 /**
@@ -770,7 +1077,16 @@ export function startAutoPullLoop(): void {
       stopAutoPullLoop();
       return;
     }
-    if (hasPendingLocalPush() || pullInFlight) return;
+    if (!initialHydrationSucceeded) {
+      void ensureCloudHydrated({ maxAttempts: 1 });
+      return;
+    }
+    if (hasPendingLocalPush() || pullInFlight) {
+      if (localMutationSeq > lastSyncedMutationSeq && !syncInFlight && !autoSyncTimer) {
+        void flushAutoSync();
+      }
+      return;
+    }
 
     void pullDbFromGoogleSheet({ onlyIfNewer: true })
       .then((res) => {
@@ -802,12 +1118,15 @@ export function stopAutoPullLoop(): void {
     clearTimeout(autoSyncTimer);
     autoSyncTimer = null;
   }
+  if (retryPushTimer) {
+    clearTimeout(retryPushTimer);
+    retryPushTimer = null;
+  }
   lastKnownSheetUpdatedAt = '';
 }
 
 let serverlessInitialized = false;
 let serverlessInitPromise: Promise<void> | null = null;
-let lastServerlessPullCheckMs = 0;
 
 /**
  * Ensures the DB save hook is registered and the serverless instance has
@@ -821,22 +1140,7 @@ export async function ensureServerlessSheetReady(): Promise<void> {
           localMutationSeq += 1;
           scheduleAutoSyncToGoogleSheet();
         });
-        const cfg = getEffectiveSheetDbConfig();
-        if (cfg.configured) {
-          lastKnownSheetUpdatedAt = cfg.lastKnownSheetUpdatedAt || cfg.lastPushAt || '';
-          try {
-            const pulled = await pullDbFromGoogleSheet();
-            if (pulled.empty) {
-              await pushDbToGoogleSheet(loadDb());
-            }
-          } catch (err) {
-            console.warn(
-              '[GoogleSheetDB] Serverless cold-start hydration skipped:',
-              err instanceof Error ? err.message : err,
-            );
-          }
-          lastServerlessPullCheckMs = Date.now();
-        }
+        await ensureCloudHydrated({ maxAttempts: 3 });
         serverlessInitialized = true;
       })().finally(() => {
         serverlessInitPromise = null;
@@ -846,36 +1150,33 @@ export async function ensureServerlessSheetReady(): Promise<void> {
     return;
   }
 
-  // On warm serverless invocations, auto-pull newer sheet changes every 15s
-  const cfg = getEffectiveSheetDbConfig();
-  if (!cfg.configured) return;
-  const now = Date.now();
-  if (now - lastServerlessPullCheckMs >= AUTO_PULL_INTERVAL_MS && !hasPendingLocalPush() && !pullInFlight) {
-    lastServerlessPullCheckMs = now;
-    try {
-      await pullDbFromGoogleSheet({ onlyIfNewer: true });
-    } catch (err) {
-      console.warn(
-        '[GoogleSheetDB] Serverless auto-pull check skipped:',
-        err instanceof Error ? err.message : err,
-      );
-    }
-  }
+  await refreshCloudBeforeRead();
 }
 
 /**
- * Immediately flushes any queued Google Sheet push before a serverless Lambda
- * invocation returns, preventing frozen timers from dropping writes.
+ * Immediately flushes any queued or unsynced Google Sheet push BEFORE an HTTP
+ * response returns (essential on Cloud Run & serverless where CPU is throttled
+ * immediately after the response completes).
  */
-export async function flushPendingSheetSyncNow(): Promise<void> {
+export async function flushPendingSheetSyncNow(options?: {
+  targetSeq?: number;
+  throwOnError?: boolean;
+}): Promise<void> {
   const cfg = getEffectiveSheetDbConfig();
   if (!cfg.configured) return;
-  if (!autoSyncTimer && !pendingResync && !syncInFlight) return;
   if (autoSyncTimer) {
     clearTimeout(autoSyncTimer);
     autoSyncTimer = null;
   }
-  await flushAutoSync();
+  if (
+    localMutationSeq <= lastSyncedMutationSeq &&
+    !pendingResync &&
+    !syncInFlight &&
+    !pushInFlightPromise
+  ) {
+    return;
+  }
+  await flushAutoSync(options);
 }
 
 /**
@@ -891,24 +1192,8 @@ export async function initCentralizedGoogleSheetDb(): Promise<void> {
   const cfg = getEffectiveSheetDbConfig();
   if (!cfg.configured) return;
 
-  lastKnownSheetUpdatedAt = cfg.lastKnownSheetUpdatedAt || cfg.lastPushAt || '';
-
   try {
-    const pulled = await pullDbFromGoogleSheet();
-    if (pulled.empty) {
-      // Sheet is connected but has no snapshot yet: seed it from current DB automatically
-      await pushDbToGoogleSheet(loadDb());
-      console.log(`[GoogleSheetDB] Initialized centralized Google Sheet "${pulled.spreadsheetName}" with current database.`);
-    } else {
-      console.log(
-        `[GoogleSheetDB] Hydrated centralized database from Google Sheet "${pulled.spreadsheetName}" (${pulled.usersCount} users, ${pulled.rostersCount} rosters).`,
-      );
-    }
-  } catch (err) {
-    console.warn(
-      '[GoogleSheetDB] Startup hydration skipped (using local mirror until reachable):',
-      err instanceof Error ? err.message : err,
-    );
+    await ensureCloudHydrated({ maxAttempts: 3 });
   } finally {
     startAutoPullLoop();
   }

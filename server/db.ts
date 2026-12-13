@@ -282,9 +282,10 @@ export function resetDemoDb(): DatabaseSchema {
   return fresh;
 }
 
-export function loadProductionDb(): DatabaseSchema {
+export function loadProductionDb(options?: { skipSheetSync?: boolean }): DatabaseSchema {
   if (cachedDb) return cachedDb;
   ensureDataDir();
+  const skipSheetSync = options?.skipSheetSync ?? true;
   if (fs.existsSync(DB_PATH)) {
     try {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
@@ -416,7 +417,7 @@ export function loadProductionDb(): DatabaseSchema {
         parsed.settings.SUPER_ADMIN_EMAIL = freshSa.email;
         parsed.settings.ORG_NAME = 'Vertex Global Services';
         parsed.initialized = true;
-        saveDb(parsed);
+        saveDb(parsed, { skipSheetSync: true });
         return parsed;
       }
 
@@ -432,7 +433,7 @@ export function loadProductionDb(): DatabaseSchema {
       }
 
       if (migrated) {
-        saveDb(parsed);
+        saveDb(parsed, { skipSheetSync });
       }
 
       cachedDb = parsed;
@@ -442,7 +443,8 @@ export function loadProductionDb(): DatabaseSchema {
     }
   }
   cachedDb = buildDefaultSeed();
-  saveDb(cachedDb);
+  // Never trigger cloud push when creating a local fallback seed on an empty/republished container
+  saveDb(cachedDb, { skipSheetSync: true });
   return cachedDb;
 }
 
@@ -483,7 +485,7 @@ export function replaceLoadedDb(nextDb: DatabaseSchema): DatabaseSchema {
   fs.writeFileSync(tmpPath, JSON.stringify(nextDb, null, 2), 'utf8');
   fs.renameSync(tmpPath, DB_PATH);
   cachedDb = null;
-  return loadProductionDb();
+  return loadProductionDb({ skipSheetSync: true });
 }
 
 // Generic Sheet-like data access helpers (mirroring Db.gs)

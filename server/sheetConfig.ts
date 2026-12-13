@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 /**
  * =============================================================================
@@ -21,10 +22,19 @@ const FALLBACK_HARDCODED_BRIDGE_SECRET = '';
 const IS_SERVERLESS = Boolean(
   process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL,
 );
+const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const BUNDLED_DATA_DIR = path.resolve(MODULE_DIR, '..', 'data');
 const DATA_DIR = IS_SERVERLESS
   ? path.resolve('/tmp', 'roster-desk-data')
   : path.resolve(process.cwd(), 'data');
 const CONFIG_PATH = path.resolve(DATA_DIR, 'sheet-db-config.json');
+const BUNDLED_CONFIG_CANDIDATES = Array.from(
+  new Set([
+    CONFIG_PATH,
+    path.resolve(process.cwd(), 'data', 'sheet-db-config.json'),
+    path.resolve(BUNDLED_DATA_DIR, 'sheet-db-config.json'),
+  ]),
+);
 const ENV_PATH = path.resolve(process.cwd(), '.env');
 
 export const AUTO_PULL_INTERVAL_SEC = 15;
@@ -141,46 +151,54 @@ function ensureDataDir(): void {
   }
 }
 
+function readSheetConfigFile(filePath: string): Partial<SheetDbStoredConfig> | null {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as Partial<SheetDbStoredConfig>;
+  } catch {
+    return null;
+  }
+}
+
 export function loadStoredSheetConfig(): SheetDbStoredConfig {
   ensureDataDir();
-  if (fs.existsSync(CONFIG_PATH)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) as Partial<SheetDbStoredConfig>;
-      return {
-        spreadsheetId: String(parsed.spreadsheetId || '').trim(),
-        bridgeUrl: String(parsed.bridgeUrl || '').trim(),
-        secret: String(parsed.secret || '').trim(),
-        pendingSecret: String(parsed.pendingSecret || '').trim(),
-        autoSync: true,
-        spreadsheetName: String(parsed.spreadsheetName || ''),
-        lockedBy: String(parsed.lockedBy || ''),
-        lockedAt: String(parsed.lockedAt || ''),
-        lastPushAt: String(parsed.lastPushAt || ''),
-        lastPullAt: String(parsed.lastPullAt || ''),
-        lastKnownSheetUpdatedAt: String(parsed.lastKnownSheetUpdatedAt || ''),
-        lastStatus: parsed.lastStatus || 'IDLE',
-        lastError: String(parsed.lastError || ''),
-        tabCounts: parsed.tabCounts || {},
-      };
-    } catch {
-      // Ignore corrupt config file
+  const primary = readSheetConfigFile(CONFIG_PATH) || {};
+  let fallback: Partial<SheetDbStoredConfig> = {};
+  if (!primary.secret || !primary.bridgeUrl || !primary.spreadsheetId) {
+    for (const candidate of BUNDLED_CONFIG_CANDIDATES) {
+      if (candidate === CONFIG_PATH) continue;
+      const parsed = readSheetConfigFile(candidate);
+      if (parsed && (parsed.secret || parsed.bridgeUrl || parsed.spreadsheetId)) {
+        fallback = parsed;
+        break;
+      }
     }
   }
+
+  const merged: Partial<SheetDbStoredConfig> = {
+    ...fallback,
+    ...primary,
+    spreadsheetId: String(primary.spreadsheetId || fallback.spreadsheetId || '').trim(),
+    bridgeUrl: String(primary.bridgeUrl || fallback.bridgeUrl || '').trim(),
+    secret: String(primary.secret || fallback.secret || '').trim(),
+    pendingSecret: String(primary.pendingSecret || fallback.pendingSecret || '').trim(),
+  };
+
   return {
-    spreadsheetId: '',
-    bridgeUrl: '',
-    secret: '',
-    pendingSecret: '',
+    spreadsheetId: String(merged.spreadsheetId || '').trim(),
+    bridgeUrl: String(merged.bridgeUrl || '').trim(),
+    secret: String(merged.secret || '').trim(),
+    pendingSecret: String(merged.pendingSecret || '').trim(),
     autoSync: true,
-    spreadsheetName: '',
-    lockedBy: '',
-    lockedAt: '',
-    lastPushAt: '',
-    lastPullAt: '',
-    lastKnownSheetUpdatedAt: '',
-    lastStatus: 'IDLE',
-    lastError: '',
-    tabCounts: {},
+    spreadsheetName: String(merged.spreadsheetName || ''),
+    lockedBy: String(merged.lockedBy || ''),
+    lockedAt: String(merged.lockedAt || ''),
+    lastPushAt: String(merged.lastPushAt || ''),
+    lastPullAt: String(merged.lastPullAt || ''),
+    lastKnownSheetUpdatedAt: String(merged.lastKnownSheetUpdatedAt || ''),
+    lastStatus: merged.lastStatus || 'IDLE',
+    lastError: String(merged.lastError || ''),
+    tabCounts: merged.tabCounts || {},
   };
 }
 

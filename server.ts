@@ -60,10 +60,16 @@ import {
   bootstrapGoogleSheetFromUrl,
   ensureServerlessSheetReady,
   flushPendingSheetSyncNow,
+  getLocalMutationSeq,
   getSheetDbStatus,
   initCentralizedGoogleSheetDb,
+  isCloudHydrated,
+  markCloudHydrated,
   pullDbFromGoogleSheet,
   pushDbToGoogleSheet,
+  refreshCloudBeforeMutation,
+  refreshCloudBeforeRead,
+  resetCloudSyncState,
   startAutoPullLoop,
   stopAutoPullLoop,
   testGoogleSheetConnection,
@@ -128,6 +134,98 @@ app.use('/api', (req, res, next) => {
     runInDemoContext(() => next());
     return;
   }
+  next();
+});
+
+const READ_ONLY_POST_PATHS = new Set([
+  '/rosters/preview',
+  '/requests/preview',
+  '/auth/logout',
+]);
+
+// Durable cloud persistence guard for production API traffic (critical on Cloud Run / republish):
+// 1. Hydrates from Master Google Sheet before reads/writes on freshly booted or idle instances.
+// 2. Refuses mutations if a configured Master Sheet has never hydrated (preventing stale overwrites).
+// 3. Synchronously flushes every mutation to Master Google Sheet BEFORE the HTTP response completes
+//    so Cloud Run CPU throttling or container republish can never drop saved entries.
+app.use('/api', async (req, res, next) => {
+  if (isInDemoContext()) {
+    next();
+    return;
+  }
+
+  const reqPath = req.path || '';
+  if (
+    reqPath.startsWith('/sheet-db') ||
+    reqPath.startsWith('/demo') ||
+    reqPath === '/gas-kit' ||
+    reqPath === '/health'
+  ) {
+    next();
+    return;
+  }
+
+  const cfg = getEffectiveSheetDbConfig();
+  if (!cfg.configured) {
+    next();
+    return;
+  }
+
+  const method = String(req.method || 'GET').toUpperCase();
+  const isReadOnlyPost =
+    method === 'POST' &&
+    (READ_ONLY_POST_PATHS.has(reqPath) || reqPath.endsWith('/check-conflicts'));
+  const isMutating =
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !isReadOnlyPost;
+
+  try {
+    if (isMutating) {
+      await refreshCloudBeforeMutation();
+    } else {
+      await refreshCloudBeforeRead();
+    }
+  } catch (err) {
+    if (isMutating) {
+      res.status(503).json({
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach the centralized Master Google Sheet right now. Please retry.',
+      });
+      return;
+    }
+  }
+
+  if (isMutating) {
+    const seqBefore = getLocalMutationSeq();
+    const origJson = res.json.bind(res);
+    let jsonIntercepted = false;
+
+    res.json = ((body?: unknown) => {
+      if (jsonIntercepted) return origJson(body);
+      jsonIntercepted = true;
+
+      const seqAfter = getLocalMutationSeq();
+      if (res.statusCode < 400 && seqAfter > seqBefore && !isInDemoContext()) {
+        void flushPendingSheetSyncNow({ targetSeq: seqAfter })
+          .catch((err) => {
+            console.error(
+              '[GoogleSheetDB] Durable request-end sync failed (retry scheduled):',
+              err instanceof Error ? err.message : err,
+            );
+          })
+          .finally(() => {
+            if (!res.headersSent) {
+              origJson(body);
+            }
+          });
+        return res;
+      }
+      return origJson(body);
+    }) as typeof res.json;
+  }
+
   next();
 });
 
@@ -5954,9 +6052,11 @@ async function handleInitOrConnectSheetDb(req: express.Request, res: express.Res
     if (boot.hasSnapshot && !boot.createdNew) {
       const pulled = await pullDbFromGoogleSheet();
       pulledExisting = !pulled.empty;
+      markCloudHydrated();
       syncSummary = `Hardcoded "${boot.spreadsheetName}" and auto-pulled centralized data (${pulled.usersCount} users, ${pulled.rostersCount} rosters). Automatic two-way sync is active.`;
     } else {
-      const pushed = await pushDbToGoogleSheet(loadDb());
+      const pushed = await pushDbToGoogleSheet(loadDb(), { allowBeforeHydration: true });
+      markCloudHydrated();
       syncSummary = boot.createdNew
         ? `Created Master Google Sheet "${pushed.spreadsheetName}", built all 12 database tabs, and enabled automatic two-way sync for all users.`
         : `Connected "${pushed.spreadsheetName}", seeded all 12 database tabs, and enabled automatic two-way sync for all users.`;
@@ -5977,6 +6077,7 @@ async function handleInitOrConnectSheetDb(req: express.Request, res: express.Res
       );
       saveDb(db);
     });
+    await flushPendingSheetSyncNow();
 
     const envSnippet = [
       `GOOGLE_SHEET_ID="${boot.spreadsheetId}"`,
@@ -6035,7 +6136,7 @@ app.delete('/api/sheet-db/config', async (req, res) => {
   if (!auth) return;
 
   const effective = getEffectiveSheetDbConfig();
-  stopAutoPullLoop();
+  resetCloudSyncState();
   clearHardcodedSheetFromEnv();
 
   saveStoredSheetConfig({
@@ -7271,29 +7372,48 @@ async function startServer() {
     });
   }
 
-  // Initialize centralized Google Sheet DB sync hook & hydrate if configured/hardcoded
+  // Initialize centralized Google Sheet DB sync hook & hydrate BEFORE serving traffic
   try {
     await initCentralizedGoogleSheetDb();
   } catch {
-    // Non-fatal on startup
+    // Non-fatal on startup; middleware will enforce hydration before any write
   }
 
-  // Run immediate 48-hour roster auto-finalization check on boot & every 60 seconds
-  try {
-    enforceRosterDeadlines(loadDb());
-  } catch {
-    // Non-fatal on startup
-  }
-  setInterval(() => {
+  // Run 48-hour roster auto-finalization check ONLY when hydrated (never on stale unhydrated data)
+  const runSafeDeadlineSweep = () => {
     try {
-      enforceRosterDeadlines(loadDb());
+      const cfg = getEffectiveSheetDbConfig();
+      if (cfg.configured && !isCloudHydrated()) return;
+      if (enforceRosterDeadlines(loadDb())) {
+        void flushPendingSheetSyncNow();
+      }
     } catch {
       // Non-fatal periodic sweep
     }
-  }, 60 * 1000);
+  };
+  runSafeDeadlineSweep();
+  setInterval(runSafeDeadlineSweep, 60 * 1000);
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Roster & Attendance Desk (Vertex Global Services) server listening on http://localhost:${PORT}`);
+  });
+
+  // Flush any pending cloud writes cleanly before container shutdown / republish
+  const handleShutdown = async (signal: string) => {
+    console.log(`[Server] Received ${signal}, flushing pending Google Sheet writes before exit...`);
+    try {
+      await flushPendingSheetSyncNow();
+    } catch {
+      // Best-effort flush on exit
+    }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 8000).unref();
+  };
+  process.once('SIGTERM', () => {
+    void handleShutdown('SIGTERM');
+  });
+  process.once('SIGINT', () => {
+    void handleShutdown('SIGINT');
   });
 }
 
