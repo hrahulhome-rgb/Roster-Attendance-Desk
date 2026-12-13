@@ -139,7 +139,7 @@ function csvEscape(v: unknown): string {
   return s;
 }
 
-const MANAGER_ONLY_ROSTER_ROLES: Role[] = ['TL', 'MANAGER', 'WFM'];
+const MANAGER_ONLY_ROSTER_ROLES: Role[] = ['TL', 'MANAGER', 'WFM', 'SUPPORT_STAFF'];
 type RosterUploadScope = 'AGENTS_ONLY' | 'SUPPORT_STAFF';
 
 function normalizeUploadScope(raw: unknown): RosterUploadScope {
@@ -334,10 +334,11 @@ function findUnmarkedApprovedLeaves(
     const empRow = rowByEmpId.get(empKey);
     const userRec = userById.get(empKey);
 
-    // For SUPPORT_STAFF uploads, only check if this employee was actually included in the uploaded sheet.
+    // For SUPPORT_STAFF uploads, only check Support Staff / Leadership employees who are actually in the uploaded sheet.
     // For AGENTS_ONLY uploads, check every active Agent with an approved leave on the uploaded dates
-    // (both if they have a non-leave shift OR if they were omitted from the tentative sheet).
-    if (uploadScope === 'SUPPORT_STAFF' && !empRow) continue;
+    // (skipping non-Agent roles such as SUPPORT_STAFF whose rosters live strictly in Support Staff uploads).
+    if (uploadScope === 'SUPPORT_STAFF' && (!empRow || (userRec && !MANAGER_ONLY_ROSTER_ROLES.includes(userRec.role)))) continue;
+    if (uploadScope === 'AGENTS_ONLY' && userRec && userRec.role !== 'AGENT') continue;
     if (userRec && userRec.status !== 'ACTIVE') continue;
 
     const expectedCode = getLeaveShiftCodeForPlan(db, plan.leaveType);
@@ -416,7 +417,7 @@ function resolveUserLeadership(
   let teamLeader: UserRecord | null = null;
   let opsManager: UserRecord | null = null;
 
-  if (user.role === 'AGENT') {
+  if (user.role === 'AGENT' || user.role === 'SUPPORT_STAFF') {
     const directLead = user.tlId ? byId.get(user.tlId.toUpperCase()) || null : null;
     if (directLead?.role === 'TL') {
       teamLeader = directLead;
@@ -453,6 +454,61 @@ function resolveUserLeadership(
   }
 
   return { teamLeader, opsManager };
+}
+
+/**
+ * Resolves the active Agents who report under a Support Staff user's reporting manager (`actor.tlId`):
+ * - If reporting manager is a TL: all active Agents reporting directly to that TL.
+ * - If reporting manager is a Manager/WFM/Super Admin: all active Agents reporting directly to that
+ *   manager OR reporting to any active TL who reports to that manager.
+ */
+function getReportingManagerAgentUsers(
+  db: DatabaseSchema,
+  actor: UserRecord,
+): { reportingManager: UserRecord | null; agents: UserRecord[] } {
+  const activeUsers = db.users.filter((u) => u.status === 'ACTIVE');
+  const mgrIdUpper = String(actor.tlId || '').trim().toUpperCase();
+  if (!mgrIdUpper) {
+    return { reportingManager: null, agents: [] };
+  }
+  const reportingManager =
+    activeUsers.find((u) => u.empId.toUpperCase() === mgrIdUpper) || null;
+  const allowedTlIds = new Set<string>([mgrIdUpper]);
+  if (reportingManager && reportingManager.role !== 'TL') {
+    for (const u of activeUsers) {
+      if (u.role === 'TL' && String(u.tlId || '').trim().toUpperCase() === mgrIdUpper) {
+        allowedTlIds.add(u.empId.toUpperCase());
+      }
+    }
+  }
+  const agents = activeUsers
+    .filter(
+      (u) =>
+        u.role === 'AGENT' &&
+        allowedTlIds.has(String(u.tlId || '').trim().toUpperCase()),
+    )
+    .sort((a, b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name));
+  return { reportingManager, agents };
+}
+
+/**
+ * Returns the uppercase empId set visible to a Support Staff user on Roster Grid / Roster list:
+ * 1. Their own shifts
+ * 2. All Support Staff & Leadership shifts (TL, MANAGER, WFM, SUPPORT_STAFF)
+ * 3. Their reporting manager's Agents' shifts (strictly scoped; never other managers' Agents)
+ */
+function getSupportStaffAllowedEmpIds(db: DatabaseSchema, actor: UserRecord): Set<string> {
+  const allowed = new Set<string>([actor.empId.toUpperCase()]);
+  for (const u of db.users) {
+    if (u.status === 'ACTIVE' && MANAGER_ONLY_ROSTER_ROLES.includes(u.role)) {
+      allowed.add(u.empId.toUpperCase());
+    }
+  }
+  const { agents } = getReportingManagerAgentUsers(db, actor);
+  for (const ag of agents) {
+    allowed.add(ag.empId.toUpperCase());
+  }
+  return allowed;
 }
 
 function getRosterWindowHours(roster: RosterRecord): number {
@@ -799,7 +855,7 @@ function dispatchTentativeRosterNotifications(
     rosterId: roster.rosterId,
     rosterTitle: roster.title,
     event: isUpdate ? 'ROSTER_UPDATED' : 'ROSTER_UPLOADED',
-    targetRoles: ['AGENT'],
+    targetRoles: ['AGENT', 'SUPPORT_STAFF'],
     title: 'Tentative Roster Updated',
     message: `The tentative roster "${roster.title}" has been ${isUpdate ? 'updated' : 'uploaded'}. Please review your schedule within ${hoursText} (by ${deadlineLabel}), and if you have any concern, kindly reach out to your designated Team Leader or Operations Manager within ${hoursText}. Post ${hoursText}, no further changes will be picked or entertained.`,
     deadlineAt: deadlineIso,
@@ -941,7 +997,7 @@ app.post('/api/auth/change-password', async (req, res) => {
 });
 
 app.patch('/api/auth/profile', async (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN']);
   if (!auth) return;
   try {
     const rawDesignation = String(req.body?.designation || '').trim();
@@ -1036,7 +1092,7 @@ app.get('/api/alerts/my', (req, res) => {
 });
 
 app.post('/api/alerts/:id/acknowledge', async (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
 
   try {
@@ -1058,7 +1114,7 @@ app.post('/api/alerts/:id/acknowledge', async (req, res) => {
 });
 
 app.post('/api/alerts/acknowledge-all', async (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
 
   await withLock(() => {
@@ -1084,7 +1140,7 @@ app.post('/api/alerts/acknowledge-all', async (req, res) => {
 // ---------------------------------------------------------------------------
 
 app.get('/api/dashboard', (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
 
   const db = loadDb();
@@ -1092,7 +1148,9 @@ app.get('/api/dashboard', (req, res) => {
 
   const visibleRosters = db.rosters
     .filter((r) => {
-      if (auth.user.role === 'AGENT') return r.status !== 'DRAFT' && r.status !== 'ARCHIVED';
+      if (auth.user.role === 'AGENT' || auth.user.role === 'SUPPORT_STAFF') {
+        return r.status !== 'DRAFT' && r.status !== 'ARCHIVED';
+      }
       return r.status !== 'ARCHIVED';
     })
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
@@ -1155,22 +1213,37 @@ app.get('/api/rosters', (req, res) => {
   enforceRosterDeadlines(db);
 
   const isViewOnlyOthers = auth.user.role === 'OTHERS';
-  let othersVisibleRosterIds: Set<string> | null = null;
+  const isSupportStaffScoped =
+    auth.user.role === 'SUPPORT_STAFF' && !hasFinalApprovalAccess(auth.user);
+  let visibleRosterIds: Set<string> | null = null;
   if (isViewOnlyOthers) {
     const roleByEmp = new Map(db.users.map((u) => [u.empId.toUpperCase(), u.role]));
-    othersVisibleRosterIds = new Set<string>();
+    visibleRosterIds = new Set<string>();
     for (const s of db.rosterShifts) {
       const empRole = roleByEmp.get(s.empId.toUpperCase()) || 'AGENT';
       if (empRole === 'AGENT' || empRole === 'TL') {
-        othersVisibleRosterIds.add(s.rosterId);
+        visibleRosterIds.add(s.rosterId);
+      }
+    }
+  } else if (isSupportStaffScoped) {
+    const allowedEmpIds = getSupportStaffAllowedEmpIds(db, auth.user);
+    visibleRosterIds = new Set<string>();
+    for (const s of db.rosterShifts) {
+      if (allowedEmpIds.has(s.empId.toUpperCase())) {
+        visibleRosterIds.add(s.rosterId);
       }
     }
   }
 
   const list = db.rosters
     .filter((r) => {
-      if ((auth.user.role === 'AGENT' || isViewOnlyOthers) && r.status === 'DRAFT') return false;
-      if (othersVisibleRosterIds && !othersVisibleRosterIds.has(r.rosterId)) return false;
+      if (
+        (auth.user.role === 'AGENT' || isViewOnlyOthers || isSupportStaffScoped) &&
+        r.status === 'DRAFT'
+      ) {
+        return false;
+      }
+      if (visibleRosterIds && !visibleRosterIds.has(r.rosterId)) return false;
       return true;
     })
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
@@ -1218,13 +1291,16 @@ app.get('/api/rosters/template', (req, res) => {
     MANAGER: 1,
     WFM: 2,
     TL: 3,
-    AGENT: 4,
-    OTHERS: 5,
-    SUPER_ADMIN: 6,
+    SUPPORT_STAFF: 4,
+    AGENT: 5,
+    OTHERS: 6,
+    SUPER_ADMIN: 7,
   };
 
   const allowedRoles: Role[] =
-    uploadScope === 'SUPPORT_STAFF' ? ['MANAGER', 'WFM', 'TL'] : ['AGENT'];
+    uploadScope === 'SUPPORT_STAFF'
+      ? ['MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF']
+      : ['AGENT'];
 
   const activeStaff = db.users
     .filter((u) => u.status === 'ACTIVE' && allowedRoles.includes(u.role))
@@ -1363,15 +1439,15 @@ app.post('/api/rosters/preview', (req, res) => {
       .join(', ');
     if (uploadScope === 'SUPPORT_STAFF') {
       errors.push(
-        `Support Staff Roster upload accepts Team Leaders, WFM, and Operations Managers only. Remove ${restrictedRoleRows.length} out-of-scope row(s) (${listText}${restrictedRoleRows.length > 6 ? '...' : ''})${canUploadAgents ? ' or switch to "Upload Agent Roster Only"' : ''}.`,
+        `Support Staff Roster upload accepts Support Staff, Team Leaders, WFM, and Operations Managers only. Remove ${restrictedRoleRows.length} out-of-scope row(s) (${listText}${restrictedRoleRows.length > 6 ? '...' : ''})${canUploadAgents ? ' or switch to "Upload Agent Roster Only"' : ''}.`,
       );
     } else if (canUploadSupport) {
       errors.push(
-        `Agent Roster Only upload accepts Agents only. Remove ${restrictedRoleRows.length} non-agent row(s) (${listText}${restrictedRoleRows.length > 6 ? '...' : ''}) or switch to "Upload Roster for Support Staff (Team Leaders, WFM & Managers)".`,
+        `Agent Roster Only upload accepts Agents only. Remove ${restrictedRoleRows.length} non-agent row(s) (${listText}${restrictedRoleRows.length > 6 ? '...' : ''}) or switch to "Upload Roster for Support Staff (Support Staff, Team Leaders, WFM & Managers)".`,
       );
     } else {
       errors.push(
-        `Agent Roster Only upload accepts Agents only. Support Staff (Team Leaders, WFM & Managers) roster upload requires permission granted by Super Admin. Remove ${restrictedRoleRows.length} restricted row(s): ${listText}${restrictedRoleRows.length > 6 ? '...' : ''}.`,
+        `Agent Roster Only upload accepts Agents only. Support Staff (Support Staff, Team Leaders, WFM & Managers) roster upload requires permission granted by Super Admin. Remove ${restrictedRoleRows.length} restricted row(s): ${listText}${restrictedRoleRows.length > 6 ? '...' : ''}.`,
       );
     }
   }
@@ -1502,10 +1578,10 @@ app.post('/api/rosters', async (req, res) => {
           .join(', ');
         const msg =
           uploadScope === 'SUPPORT_STAFF'
-            ? `Support Staff Roster upload accepts Team Leaders, WFM, and Operations Managers only. Found out-of-scope staff: ${sample}.`
+            ? `Support Staff Roster upload accepts Support Staff, Team Leaders, WFM, and Operations Managers only. Found out-of-scope staff: ${sample}.`
             : canUploadSupport
               ? `Agent Roster Only upload accepts Agents only. Remove non-agent staff (${sample}) or switch to Support Staff Roster upload.`
-              : `Permission denied: Agent Roster Only upload accepts Agents only. Support Staff (Team Leaders, WFM & Managers) roster upload requires permission granted by Super Admin. Found restricted staff: ${sample}.`;
+              : `Permission denied: Agent Roster Only upload accepts Agents only. Support Staff (Support Staff, Team Leaders, WFM & Managers) roster upload requires permission granted by Super Admin. Found restricted staff: ${sample}.`;
         const err = new Error(msg);
         (err as Error & { statusCode?: number }).statusCode = !canUploadSupport && uploadScope === 'AGENTS_ONLY' ? 403 : 400;
         throw err;
@@ -1698,7 +1774,12 @@ app.get('/api/rosters/:id', (req, res) => {
     res.status(404).json({ ok: false, error: 'Roster not found.' });
     return;
   }
-  if ((auth.user.role === 'AGENT' || auth.user.role === 'OTHERS') && roster.status === 'DRAFT') {
+  if (
+    (auth.user.role === 'AGENT' ||
+      auth.user.role === 'OTHERS' ||
+      (auth.user.role === 'SUPPORT_STAFF' && !hasFinalApprovalAccess(auth.user))) &&
+    roster.status === 'DRAFT'
+  ) {
     res.status(403).json({ ok: false, error: 'Draft rosters are not visible to your account.' });
     return;
   }
@@ -1733,7 +1814,7 @@ app.get('/api/rosters/:id', (req, res) => {
   > = {};
 
   // Agents (unless granted Final Approval access by Super Admin) view their own schedule plus ALL TLs,
-  // Workforce Planners (WFM), and Operations Managers irrespective of who they report to (never other Agents).
+  // Workforce Planners (WFM), Operations Managers, and Support Staff (never other Agents).
   const applyAgentFilter = auth.user.role === 'AGENT' && !hasFinalApprovalAccess(auth.user);
   const agentAllowedIds = new Set<string>([auth.user.empId.toUpperCase()]);
   if (applyAgentFilter) {
@@ -1744,9 +1825,18 @@ app.get('/api/rosters/:id', (req, res) => {
     }
   }
 
+  // Support Staff (unless granted Final Approval access by Super Admin) view strictly:
+  // their own schedule + all Support Staff / Leadership shifts + their reporting manager's Agents' shifts.
+  const applySupportStaffFilter =
+    auth.user.role === 'SUPPORT_STAFF' && !hasFinalApprovalAccess(auth.user);
+  const supportStaffAllowedIds = applySupportStaffFilter
+    ? getSupportStaffAllowedEmpIds(db, auth.user)
+    : null;
+
   for (const s of shifts) {
     const id = s.empId.toUpperCase();
     if (applyAgentFilter && !agentAllowedIds.has(id)) continue;
+    if (supportStaffAllowedIds && !supportStaffAllowedIds.has(id)) continue;
     const matchedUser = userMap.get(id);
     const resolvedRole = matchedUser?.role || 'AGENT';
     // View-Only "Others" accounts strictly see Agents and Team Leads ONLY
@@ -2583,25 +2673,62 @@ app.get('/api/rosters/:id/export', (req, res) => {
 });
 
 app.get('/api/my-roster', (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
 
   const db = loadDb();
   enforceRosterDeadlines(db);
+  const isSupportStaffScoped =
+    auth.user.role === 'SUPPORT_STAFF' && !hasFinalApprovalAccess(auth.user);
+  const supportStaffAllowedIds = isSupportStaffScoped
+    ? getSupportStaffAllowedEmpIds(db, auth.user)
+    : null;
+  const supportStaffVisibleRosterIds = supportStaffAllowedIds
+    ? new Set(
+        db.rosterShifts
+          .filter((s) => supportStaffAllowedIds.has(s.empId.toUpperCase()))
+          .map((s) => s.rosterId),
+      )
+    : null;
+
   const visible = db.rosters
     .filter((r) => {
-      if (auth.user.role === 'AGENT') return r.status !== 'DRAFT' && r.status !== 'ARCHIVED';
-      return r.status !== 'ARCHIVED';
+      if (auth.user.role === 'AGENT' || auth.user.role === 'SUPPORT_STAFF') {
+        if (r.status === 'DRAFT' || r.status === 'ARCHIVED') return false;
+      } else if (r.status === 'ARCHIVED') {
+        return false;
+      }
+      if (supportStaffVisibleRosterIds && !supportStaffVisibleRosterIds.has(r.rosterId)) {
+        return false;
+      }
+      return true;
     })
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
 
   const requestedId = String(req.query.rosterId || '');
-  const chosen = (requestedId ? visible.find((r) => r.rosterId === requestedId) : visible[0]) || null;
+  const selfIdUpper = auth.user.empId.toUpperCase();
+  const rosterWithSelf = visible.find((r) =>
+    db.rosterShifts.some(
+      (s) => s.rosterId === r.rosterId && s.empId.toUpperCase() === selfIdUpper,
+    ),
+  );
+  const chosen =
+    (requestedId ? visible.find((r) => r.rosterId === requestedId) : rosterWithSelf || visible[0]) ||
+    null;
 
   if (!chosen) {
     res.json({
       ok: true,
-      data: { rosters: [], roster: null, dates: [], days: [], requests: [], leadershipSchedules: [] },
+      data: {
+        rosters: [],
+        roster: null,
+        dates: [],
+        days: [],
+        requests: [],
+        leadershipSchedules: [],
+        reportingAgentsSchedules: [],
+        reportingManagerInfo: null,
+      },
     });
     return;
   }
@@ -2612,7 +2739,7 @@ app.get('/api/my-roster', (req, res) => {
     .filter(
       (s) =>
         s.rosterId === chosen.rosterId &&
-        s.empId.toUpperCase() === auth.user.empId.toUpperCase(),
+        s.empId.toUpperCase() === selfIdUpper,
     )
     .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -2628,11 +2755,11 @@ app.get('/api/my-roster', (req, res) => {
     };
   });
 
-  // Build Leadership & WFM schedules visible to this viewer across combined or separate rosters:
-  // - AGENT: ALL active Operations Managers, Workforce Planners (WFM), and Team Leads (irrespective of reporting line)
-  // - TL: ALL active Operations Managers and Workforce Planners (WFM)
-  // - MANAGER (Ops Manager): ALL active Workforce Planners (WFM) and Team Leads
-  // - WFM / SUPER_ADMIN: ALL active Operations Managers, Workforce Planners, and Team Leads (excluding self)
+  // Build Support Staff & Leadership schedules visible to this viewer across combined or separate rosters:
+  // - AGENT / SUPPORT_STAFF: ALL active Operations Managers, Workforce Planners (WFM), Team Leads, and Support Staff
+  // - TL: ALL active Operations Managers, Workforce Planners (WFM), and Support Staff
+  // - MANAGER (Ops Manager): ALL active Workforce Planners (WFM), Team Leads, and Support Staff
+  // - WFM / SUPER_ADMIN: ALL active Operations Managers, Workforce Planners, Team Leads, and Support Staff (excluding self)
   const { teamLeader: directTl, opsManager: directMgr } = resolveUserLeadership(db, auth.user);
   const directTlId = directTl?.empId.toUpperCase() || '';
   const directMgrId = directMgr?.empId.toUpperCase() || '';
@@ -2650,24 +2777,24 @@ app.get('/api/my-roster', (req, res) => {
   const rosterTitleMap = new Map(db.rosters.map((r) => [r.rosterId, r.title]));
 
   const visibleLeaderRoles: Role[] =
-    auth.user.role === 'AGENT'
-      ? ['MANAGER', 'WFM', 'TL']
+    auth.user.role === 'AGENT' || auth.user.role === 'SUPPORT_STAFF'
+      ? ['MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF']
       : auth.user.role === 'TL'
-        ? ['MANAGER', 'WFM']
+        ? ['MANAGER', 'WFM', 'SUPPORT_STAFF']
         : auth.user.role === 'MANAGER'
-          ? ['WFM', 'TL']
-          : ['MANAGER', 'WFM', 'TL'];
+          ? ['WFM', 'TL', 'SUPPORT_STAFF']
+          : ['MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF'];
 
   const roleSortOrder: Record<Role, number> = {
     MANAGER: 1,
     WFM: 2,
     TL: 3,
-    AGENT: 4,
-    OTHERS: 5,
-    SUPER_ADMIN: 6,
+    SUPPORT_STAFF: 4,
+    AGENT: 5,
+    OTHERS: 6,
+    SUPER_ADMIN: 7,
   };
 
-  const selfIdUpper = auth.user.empId.toUpperCase();
   const targetLeaders = db.users
     .filter(
       (u) =>
@@ -2687,25 +2814,17 @@ app.get('/api/my-roster', (req, res) => {
       );
     });
 
-  // Index all shifts once for fast O(1) lookup per leader & date
+  // Index all shifts once for fast O(1) lookup per user & date
   const shiftIndex = new Map<string, RosterShiftRecord>();
   for (const s of db.rosterShifts) {
     shiftIndex.set(`${s.empId.toUpperCase()}|${s.rosterId}|${s.date}`, s);
   }
 
-  const leadershipSchedules = targetLeaders.map((leader) => {
-    const leaderIdUpper = leader.empId.toUpperCase();
-    const relation: 'OPERATIONS_MANAGER' | 'WORKFORCE_PLANNER' | 'TEAM_LEADER' =
-      leader.role === 'MANAGER'
-        ? 'OPERATIONS_MANAGER'
-        : leader.role === 'WFM'
-          ? 'WORKFORCE_PLANNER'
-          : 'TEAM_LEADER';
-
-    const leaderDays = dates.map((dt) => {
+  const buildDaysForUser = (empIdUpper: string) =>
+    dates.map((dt) => {
       let found: RosterShiftRecord | undefined;
       for (const cand of candidateRosters) {
-        const hit = shiftIndex.get(`${leaderIdUpper}|${cand.rosterId}|${dt}`);
+        const hit = shiftIndex.get(`${empIdUpper}|${cand.rosterId}|${dt}`);
         if (hit) {
           found = hit;
           break;
@@ -2734,6 +2853,21 @@ app.get('/api/my-roster', (req, res) => {
       };
     });
 
+  const leadershipSchedules = targetLeaders.map((leader) => {
+    const leaderIdUpper = leader.empId.toUpperCase();
+    const relation:
+      | 'OPERATIONS_MANAGER'
+      | 'WORKFORCE_PLANNER'
+      | 'TEAM_LEADER'
+      | 'SUPPORT_STAFF' =
+      leader.role === 'MANAGER'
+        ? 'OPERATIONS_MANAGER'
+        : leader.role === 'WFM'
+          ? 'WORKFORCE_PLANNER'
+          : leader.role === 'SUPPORT_STAFF'
+            ? 'SUPPORT_STAFF'
+            : 'TEAM_LEADER';
+
     return {
       relation,
       empId: leader.empId,
@@ -2743,15 +2877,53 @@ app.get('/api/my-roster', (req, res) => {
       designation: leader.designation || getDefaultDesignationForRole(leader.role),
       team: leader.team,
       isDirectLead: leaderIdUpper === directTlId || leaderIdUpper === directMgrId,
-      days: leaderDays,
+      days: buildDaysForUser(leaderIdUpper),
     };
   });
+
+  // For SUPPORT_STAFF users, also return their reporting manager's Agents' schedules across matching rosters
+  let reportingManagerInfo: { empId: string; name: string; role: Role; team: string } | null = null;
+  let reportingAgentsSchedules: Array<{
+    empId: string;
+    name: string;
+    email: string;
+    role: Role;
+    designation: string;
+    team: string;
+    tlId: string;
+    tlName: string;
+    days: ReturnType<typeof buildDaysForUser>;
+  }> = [];
+
+  if (auth.user.role === 'SUPPORT_STAFF') {
+    const { reportingManager, agents } = getReportingManagerAgentUsers(db, auth.user);
+    if (reportingManager) {
+      reportingManagerInfo = {
+        empId: reportingManager.empId,
+        name: reportingManager.name,
+        role: reportingManager.role,
+        team: reportingManager.team,
+      };
+    }
+    const nameById = new Map(db.users.map((u) => [u.empId.toUpperCase(), u.name]));
+    reportingAgentsSchedules = agents.map((ag) => ({
+      empId: ag.empId,
+      name: ag.name,
+      email: ag.email,
+      role: ag.role,
+      designation: ag.designation || getDefaultDesignationForRole(ag.role),
+      team: ag.team,
+      tlId: ag.tlId,
+      tlName: ag.tlId ? nameById.get(ag.tlId.toUpperCase()) || ag.tlId : '',
+      days: buildDaysForUser(ag.empId.toUpperCase()),
+    }));
+  }
 
   const requests = db.requests.filter(
     (r) =>
       r.rosterId === chosen.rosterId &&
-      (r.empId.toUpperCase() === auth.user.empId.toUpperCase() ||
-        r.peerEmpId.toUpperCase() === auth.user.empId.toUpperCase()),
+      (r.empId.toUpperCase() === selfIdUpper ||
+        r.peerEmpId.toUpperCase() === selfIdUpper),
   );
 
   const approverName = chosen.approvedBy
@@ -2768,6 +2940,8 @@ app.get('/api/my-roster', (req, res) => {
       days,
       requests,
       leadershipSchedules,
+      reportingAgentsSchedules,
+      reportingManagerInfo,
     },
   });
 });
@@ -3400,6 +3574,7 @@ app.get('/api/users/export', (req, res) => {
     MANAGER: 'Operations Manager',
     WFM: 'Workforce Planner',
     TL: 'Team Lead',
+    SUPPORT_STAFF: 'Support Staff',
     AGENT: 'Agent',
     OTHERS: 'Others',
   };
@@ -3580,6 +3755,7 @@ app.patch('/api/users/:empId', async (req, res) => {
         throw new Error('Cannot promote directly to SUPER_ADMIN. Use Transfer Super Admin.');
       }
 
+      const prevRole = target.role;
       const prevApprove = Boolean(target.canFinalApprove);
       const prevSupportUpload = Boolean(target.canUploadSupportRoster);
       const prevLeaveApprove = Boolean(target.canApproveLeavePlan);
@@ -3698,10 +3874,10 @@ app.patch('/api/users/:empId', async (req, res) => {
         db,
         auth.user.empId,
         auth.user.role,
-        'UPDATE_USER',
+        prevRole !== target.role ? 'CHANGE_USER_ROLE' : 'UPDATE_USER',
         'User',
         target.empId,
-        `Updated user (role=${target.role}, designation=${target.designation}, status=${target.status}, team=${target.team}, tlId=${target.tlId}, canFinalApprove=${nextApprove}, canUploadSupportRoster=${nextSupportUpload}, canApproveLeavePlan=${nextLeaveApprove}, canModifyApprovedLeave=${nextModifyApproved})`,
+        `${prevRole !== target.role ? `Changed role ${prevRole} -> ${target.role}; ` : ''}Updated user (role=${target.role}, designation=${target.designation}, status=${target.status}, team=${target.team}, tlId=${target.tlId}, canFinalApprove=${nextApprove}, canUploadSupportRoster=${nextSupportUpload}, canApproveLeavePlan=${nextLeaveApprove}, canModifyApprovedLeave=${nextModifyApproved})`,
       );
       saveDb(db);
       clearTableCache('users');
@@ -3987,7 +4163,7 @@ app.patch('/api/users/:empId/approved-leave-access', async (req, res) => {
 // ==================== PLAN YOUR LEAVE (WEEK + 2) ====================
 
 app.get('/api/leave-plans', (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
 
   const db = loadDb();
@@ -4010,7 +4186,7 @@ app.get('/api/leave-plans', (req, res) => {
     .filter((u) => u.status === 'ACTIVE' && hasLeavePlanApprovalAccess(u))
     .map((u) => ({ empId: u.empId, name: u.name, role: u.role }));
 
-  const canApplyLeavePlan = auth.user.role === 'AGENT';
+  const canApplyLeavePlan = auth.user.role === 'AGENT' || auth.user.role === 'SUPPORT_STAFF';
   const canViewPlanningSummary =
     ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL'].includes(auth.user.role) ||
     canApproveFinal ||
@@ -4084,10 +4260,10 @@ app.post('/api/leave-plans', async (req, res) => {
   const auth = requireAuth(req, res);
   if (!auth) return;
 
-  if (auth.user.role !== 'AGENT') {
+  if (auth.user.role !== 'AGENT' && auth.user.role !== 'SUPPORT_STAFF') {
     res.status(403).json({
       ok: false,
-      error: 'Plan Your Leave submissions are only available to Agents.',
+      error: 'Plan Your Leave submissions are only available to Agents and Support Staff.',
     });
     return;
   }
@@ -4548,7 +4724,7 @@ app.post('/api/leave-plans/:planId/mark-roster', async (req, res) => {
 });
 
 app.post('/api/leave-plans/:planId/withdraw', async (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
 
   try {
@@ -6211,7 +6387,12 @@ function buildAttendanceRows(
   const coveringRosters = db.rosters
     .filter((r) => {
       if (r.status === 'ARCHIVED') return false;
-      if ((actor.role === 'AGENT' || isViewOnlyOthers) && r.status === 'DRAFT') return false;
+      if (
+        (actor.role === 'AGENT' || actor.role === 'SUPPORT_STAFF' || isViewOnlyOthers) &&
+        r.status === 'DRAFT'
+      ) {
+        return false;
+      }
       return getDatesRange(r.startDate, r.days).includes(date);
     })
     .sort(
@@ -6241,7 +6422,7 @@ function buildAttendanceRows(
 
   const allActiveStaff = db.users.filter((u) => {
     if (u.status !== 'ACTIVE') return false;
-    if (actor.role === 'AGENT') {
+    if (actor.role === 'AGENT' || actor.role === 'SUPPORT_STAFF') {
       return u.empId.toUpperCase() === actor.empId.toUpperCase();
     }
     if (isViewOnlyOthers) {

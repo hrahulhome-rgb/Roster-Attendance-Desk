@@ -54,6 +54,13 @@ const ROLE_GROUPS: Array<{
     badgeClass: 'text-indigo-800 bg-indigo-50 border-indigo-200',
   },
   {
+    role: 'SUPPORT_STAFF',
+    title: 'Support Staff',
+    subtitle: 'Rostered strictly in Support Staff rosters; views own shifts, Support Staff shifts, reporting manager agents shifts & Plan Your Leave.',
+    accentBorder: 'border-l-emerald-600',
+    badgeClass: 'text-emerald-800 bg-emerald-50 border-emerald-200',
+  },
+  {
     role: 'AGENT',
     title: 'Frontline Agents',
     subtitle: 'Check personal weekly shifts & leadership rosters in My Roster, review attendance & submit Week + 2 leave plans.',
@@ -242,7 +249,7 @@ export const DemoAccountsView: React.FC<DemoAccountsViewProps> = ({
             <div className="text-xl font-bold font-mono text-slate-900 mt-0.5 tabular-nums">
               {overview.stats.totalUsers}
             </div>
-            <div className="text-[11px] text-slate-500">All 6 roles ready</div>
+            <div className="text-[11px] text-slate-500">All 7 roles ready</div>
           </div>
           <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-3">
             <div className="text-[11px] font-medium text-slate-500">Active Rosters</div>

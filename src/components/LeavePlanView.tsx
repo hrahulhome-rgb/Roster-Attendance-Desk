@@ -222,7 +222,9 @@ export const LeavePlanView: React.FC<LeavePlanViewProps> = ({ user, onNotify, on
     loadPlans();
   }, []);
 
-  const canApplyLeavePlan = data ? data.canApplyLeavePlan : user.role === 'AGENT';
+  const canApplyLeavePlan = data
+    ? data.canApplyLeavePlan
+    : user.role === 'AGENT' || user.role === 'SUPPORT_STAFF';
   const canViewPlanningSummary = data
     ? data.canViewPlanningSummary
     : ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL'].includes(user.role) || Boolean(user.canApproveLeavePlan);
@@ -969,8 +971,8 @@ export const LeavePlanView: React.FC<LeavePlanViewProps> = ({ user, onNotify, on
                   Agent Leave Planning Visibility (Week + 2 — Roster Planning)
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  Plan Your Leave submissions are open to <strong className="text-slate-700">Agents only</strong>.
-                  TLs, WFMs, Operations Managers, and Super Admin have full date-wise and per-agent visibility of
+                  Plan Your Leave submissions are open to <strong className="text-slate-700">Agents &amp; Support Staff</strong>.
+                  TLs, WFMs, Operations Managers, and Super Admin have full date-wise and per-employee visibility of
                   approved and pending leaves to build the tentative Week + 2 roster.
                 </p>
               </div>

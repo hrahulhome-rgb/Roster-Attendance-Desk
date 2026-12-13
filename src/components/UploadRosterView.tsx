@@ -407,8 +407,8 @@ AG006,Vikram Patel,vikram.patel@rosterdesk.example,Batch 6,Karthik Rao,karthik.r
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                     {canUploadAgents ? (
                       <>
-                        Accepts <strong className="text-slate-800">Agents</strong> only. Rows belonging to Team Leaders,
-                        WFM, or Managers are blocked in this mode.
+                        Accepts <strong className="text-slate-800">Agents</strong> only. Rows belonging to Support Staff,
+                        Team Leaders, WFM, or Managers are blocked in this mode.
                       </>
                     ) : (
                       <>
@@ -461,12 +461,15 @@ AG006,Vikram Patel,vikram.patel@rosterdesk.example,Batch 6,Karthik Rao,karthik.r
                     )}
                   </div>
                   <div className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                    Team Leaders, WFM &amp; Managers
+                    Support Staff, Team Leaders, WFM &amp; Managers
                   </div>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                     {canUploadSupport ? (
                       <>
-                        Accepts <strong className="text-slate-800">Team Leaders, WFM, and Operations Managers</strong>{' '}
+                        Accepts{' '}
+                        <strong className="text-slate-800">
+                          Support Staff, Team Leaders, WFM, and Operations Managers
+                        </strong>{' '}
                         only. Agent rows are blocked in this mode.
                       </>
                     ) : (

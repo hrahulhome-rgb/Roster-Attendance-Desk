@@ -1,4 +1,4 @@
-export type Role = 'SUPER_ADMIN' | 'MANAGER' | 'WFM' | 'TL' | 'AGENT' | 'OTHERS';
+export type Role = 'SUPER_ADMIN' | 'MANAGER' | 'WFM' | 'TL' | 'SUPPORT_STAFF' | 'AGENT' | 'OTHERS';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE';
 

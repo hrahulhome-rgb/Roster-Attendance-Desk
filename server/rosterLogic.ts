@@ -196,6 +196,15 @@ export function normalizeRoleText(raw: string): Role {
     return 'TL';
   }
   if (
+    s === 'SUPPORT_STAFF' ||
+    s === 'SUPPORTSTAFF' ||
+    s === 'SUPPORT' ||
+    s === 'FLOOR_SUPPORT' ||
+    s === 'SUPPORT_TEAM'
+  ) {
+    return 'SUPPORT_STAFF';
+  }
+  if (
     s === 'OTHERS' ||
     s === 'OTHER' ||
     s === 'VIEW_ONLY' ||

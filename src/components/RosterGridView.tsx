@@ -618,6 +618,13 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
           )}
         </div>
 
+        {user.role === 'SUPPORT_STAFF' && !user.canFinalApprove && (
+          <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2 text-xs text-teal-900">
+            <strong className="font-semibold">Support Staff View:</strong> Showing your own roster,
+            Support Staff shifts, and your reporting manager&apos;s agents&apos; shifts.
+          </div>
+        )}
+
         {/* Search by Name, Shift, Reporting TL, Team, Role, and Legend */}
         <div className="pt-3 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5">
@@ -684,6 +691,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
               {!isViewOnlyOthers && <option value="MANAGER">Operations Manager</option>}
               {!isViewOnlyOthers && <option value="WFM">Workforce Planner (WFM)</option>}
               <option value="TL">Team Lead</option>
+              {!isViewOnlyOthers && <option value="SUPPORT_STAFF">Support Staff</option>}
               <option value="AGENT">Agent</option>
             </select>
 

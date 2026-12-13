@@ -64,6 +64,8 @@ function defaultDesignationForRole(role: Role): string {
       return 'Workforce Planner';
     case 'TL':
       return 'Team Lead';
+    case 'SUPPORT_STAFF':
+      return 'Support Staff';
     case 'OTHERS':
       return 'View-Only Viewer';
     case 'AGENT':
@@ -419,6 +421,33 @@ export const UsersView: React.FC<UsersViewProps> = ({
     }
   };
 
+  const handleQuickRoleChange = async (u: PublicUser, nextRole: Role) => {
+    if (!isSuperAdmin || u.role === 'SUPER_ADMIN' || nextRole === u.role || nextRole === 'SUPER_ADMIN') {
+      return;
+    }
+    setBusy(true);
+    try {
+      const prevDefault = defaultDesignationForRole(u.role);
+      const nextDesignation =
+        !u.designation || u.designation === prevDefault
+          ? defaultDesignationForRole(nextRole)
+          : u.designation;
+      await apiRequest<PublicUser>(`/api/users/${encodeURIComponent(u.empId)}`, {
+        method: 'PATCH',
+        body: {
+          role: nextRole,
+          designation: nextDesignation,
+        },
+      });
+      onNotify(`Changed ${u.name} (${u.empId}) role from ${roleLabel(u.role)} to ${roleLabel(nextRole)}.`);
+      await loadUsers();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Role change failed.', true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleToggleStatus = async (u: PublicUser) => {
     const nextStatus = u.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     setBusy(true);
@@ -499,6 +528,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
     ['MGR001', 'Priya Sharma', 'priya.sharma@company.com', 'Operations Manager', 'Operations Manager', 'Operations', currentUser.empId],
     ['WFM001', 'Rohan Verma', 'rohan.verma@company.com', 'Workforce Planner', 'WFM Analyst', 'Workforce Management', 'MGR001'],
     ['TL001', 'Ananya Patel', 'ananya.patel@company.com', 'Team Lead', 'Team Leader - Voice', 'Alpha Voice', 'MGR001'],
+    ['SUP001', 'Deepak Kulkarni', 'deepak.kulkarni@company.com', 'Support Staff', 'Support Staff', 'Alpha Voice', 'TL001'],
     ['AG001', 'Vikram Rao', 'vikram.rao@company.com', 'Agent', 'Customer Support Executive', 'Alpha Voice', 'TL001'],
     ['OTH001', 'Sonia Kapoor', 'sonia.kapoor@company.com', 'Others', 'View-Only Viewer', 'Quality & Audit', ''],
   ];
@@ -520,10 +550,10 @@ export const UsersView: React.FC<UsersViewProps> = ({
         ['EmpID', 'Yes', 'Unique Employee ID (e.g. EMP101, AG001)', 'Used as sign-in username; must be unique'],
         ['Name', 'Yes', 'Full Name', 'Displayed across rosters, attendance, and leave plans'],
         ['Email', 'Recommended', 'Work email address', 'Also works as sign-in username'],
-        ['Role', 'Yes', 'Operations Manager | Workforce Planner | Team Lead | Agent | Others', 'Controls workspace permissions (Others = View-Only Agents & TLs; SUPER_ADMIN cannot be bulk-created)'],
+        ['Role', 'Yes', 'Operations Manager | Workforce Planner | Team Lead | Support Staff | Agent | Others', 'Controls workspace permissions (Support Staff = own + Support Staff + reporting manager agents + Plan Leave; Others = View-Only Agents & TLs)'],
         ['Designation', 'Optional', 'Job title (e.g. Senior Support Executive)', 'Auto-filled from Role if left blank'],
         ['Team', 'Optional', 'Team or Process name (e.g. Alpha Voice)', 'Used for team filters and attendance views'],
-        ['Reporting_Manager_ID', 'Optional', 'EmpID of Team Lead or Manager (e.g. TL001)', 'Links agents to their designated Team Lead for leave approvals'],
+        ['Reporting_Manager_ID', 'Optional', 'EmpID of Team Lead or Manager (e.g. TL001)', 'Links agents & support staff to their reporting manager'],
         ['Default Password', 'Auto', 'Welcome@2026', 'Assigned automatically to all newly registered users; opens mandatory password change window on first login'],
       ];
       await downloadXlsxWorkbook('bulk-register-users-template.xlsx', [
@@ -724,6 +754,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
               <option value="MANAGER">Operations Manager</option>
               <option value="WFM">Workforce Planner</option>
               <option value="TL">Team Lead</option>
+              <option value="SUPPORT_STAFF">Support Staff</option>
               <option value="AGENT">Agent</option>
               <option value="OTHERS">Others (View-Only)</option>
             </select>
@@ -1061,6 +1092,25 @@ export const UsersView: React.FC<UsersViewProps> = ({
 
                     {isSuperAdmin && (
                       <div className="space-y-2 pt-1">
+                        {u.role !== 'SUPER_ADMIN' && (
+                          <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                            <span className="text-[11px] font-semibold text-slate-600">Change Role</span>
+                            <select
+                              aria-label={`Change role for ${u.name}`}
+                              value={u.role}
+                              disabled={busy}
+                              onChange={(e) => handleQuickRoleChange(u, e.target.value as Role)}
+                              className="px-2.5 py-1.5 text-xs font-semibold text-indigo-800 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                              <option value="MANAGER">Operations Manager</option>
+                              <option value="WFM">Workforce Planner</option>
+                              <option value="TL">Team Lead</option>
+                              <option value="SUPPORT_STAFF">Support Staff</option>
+                              <option value="AGENT">Agent</option>
+                              <option value="OTHERS">Others (View-Only)</option>
+                            </select>
+                          </div>
+                        )}
                         {u.role === 'OTHERS' ? (
                           <div className="w-full py-2 px-3 text-xs font-medium rounded-xl border border-sky-200 bg-sky-50/70 text-sky-900">
                             View-Only Account — Agents &amp; TLs Roster and Marked Attendance only (no write rights).
@@ -1205,7 +1255,24 @@ export const UsersView: React.FC<UsersViewProps> = ({
                           </div>
                         </td>
                         <td className="px-4 py-3.5 font-semibold text-indigo-800 whitespace-nowrap">
-                          {roleLabel(u.role)}
+                          {isSuperAdmin && u.role !== 'SUPER_ADMIN' ? (
+                            <select
+                              aria-label={`Change role for ${u.name}`}
+                              value={u.role}
+                              disabled={busy}
+                              onChange={(e) => handleQuickRoleChange(u, e.target.value as Role)}
+                              className="px-2.5 py-1 text-xs font-semibold text-indigo-800 border border-slate-300/90 rounded-lg bg-white hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                              <option value="MANAGER">Operations Manager</option>
+                              <option value="WFM">Workforce Planner</option>
+                              <option value="TL">Team Lead</option>
+                              <option value="SUPPORT_STAFF">Support Staff</option>
+                              <option value="AGENT">Agent</option>
+                              <option value="OTHERS">Others (View-Only)</option>
+                            </select>
+                          ) : (
+                            roleLabel(u.role)
+                          )}
                         </td>
                         <td className="px-4 py-3.5 text-slate-800 font-medium">
                           {u.designation || defaultDesignationForRole(u.role)}
@@ -1516,6 +1583,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     <option value="MANAGER">Operations Manager</option>
                     <option value="WFM">Workforce Planner</option>
                     <option value="TL">Team Lead</option>
+                    <option value="SUPPORT_STAFF">Support Staff</option>
                     <option value="AGENT">Agent</option>
                     <option value="OTHERS">Others (View-Only)</option>
                   </select>

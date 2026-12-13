@@ -30,6 +30,8 @@ export function getDefaultDesignationForRole(role: Role): string {
       return 'Workforce Planner';
     case 'TL':
       return 'Team Lead';
+    case 'SUPPORT_STAFF':
+      return 'Support Staff';
     case 'OTHERS':
       return 'View-Only Viewer';
     case 'AGENT':
@@ -250,7 +252,8 @@ export function loadDemoDb(): DatabaseSchema {
         parsed &&
         Array.isArray(parsed.users) &&
         parsed.users.length >= 6 &&
-        parsed.users.some((u) => u.role === 'OTHERS')
+        parsed.users.some((u) => u.role === 'OTHERS') &&
+        parsed.users.some((u) => u.role === 'SUPPORT_STAFF')
       ) {
         cachedDemoDb = parsed;
         return cachedDemoDb;

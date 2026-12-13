@@ -19,8 +19,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "MGR001",
@@ -40,8 +40,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "MGR002",
@@ -61,8 +61,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "WFM001",
@@ -82,8 +82,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "TL001",
@@ -103,8 +103,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "TL002",
@@ -124,8 +124,29 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
+    },
+    {
+      "empId": "SUP001",
+      "name": "Deepak Kulkarni",
+      "email": "deepak.kulkarni@demo.vertex.local",
+      "role": "SUPPORT_STAFF",
+      "designation": "Support Staff",
+      "team": "Alpha Voice",
+      "tlId": "TL001",
+      "status": "ACTIVE",
+      "canFinalApprove": false,
+      "canUploadSupportRoster": false,
+      "canApproveLeavePlan": false,
+      "canModifyApprovedLeave": false,
+      "passwordHash": "",
+      "salt": "",
+      "mustChangePwd": false,
+      "failedAttempts": 0,
+      "lockedUntil": "",
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG001",
@@ -145,8 +166,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG002",
@@ -166,8 +187,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG003",
@@ -187,8 +208,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG004",
@@ -208,8 +229,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG005",
@@ -229,8 +250,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG006",
@@ -250,8 +271,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG007",
@@ -271,8 +292,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "AG008",
@@ -292,8 +313,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     },
     {
       "empId": "OTH001",
@@ -313,8 +334,8 @@
       "mustChangePwd": false,
       "failedAttempts": 0,
       "lockedUntil": "",
-      "createdAt": "2026-12-13T18:48:37.831Z",
-      "updatedAt": "2026-12-13T18:48:37.831Z"
+      "createdAt": "2026-12-13T21:04:10.193Z",
+      "updatedAt": "2026-12-13T21:04:10.193Z"
     }
   ],
   "rosters": [
@@ -325,15 +346,15 @@
       "days": 7,
       "status": "REVIEW",
       "createdBy": "WFM001",
-      "createdAt": "2026-12-13T16:48:37.831Z",
+      "createdAt": "2026-12-13T19:04:10.193Z",
       "reviewWindowHours": 24,
       "reviewWindowSetBy": "Arjun Deshmukh",
       "reviewWindowSetByRole": "WFM",
-      "reviewDeadlineAt": "2026-12-14T16:48:37.831Z",
+      "reviewDeadlineAt": "2026-12-14T19:04:10.193Z",
       "autoFinalized": false,
       "tlConfirmations": {},
       "publishedBy": "WFM001",
-      "publishedAt": "2026-12-13T16:48:37.831Z",
+      "publishedAt": "2026-12-13T19:04:10.193Z",
       "submittedBy": "",
       "submittedAt": "",
       "approvedBy": "",
@@ -347,19 +368,19 @@
       "days": 7,
       "status": "APPROVED",
       "createdBy": "MGR001",
-      "createdAt": "2026-12-13T16:48:37.831Z",
+      "createdAt": "2026-12-13T19:04:10.193Z",
       "reviewWindowHours": 24,
       "reviewWindowSetBy": "Rajesh Kulkarni",
       "reviewWindowSetByRole": "MANAGER",
-      "reviewDeadlineAt": "2026-12-14T16:48:37.831Z",
+      "reviewDeadlineAt": "2026-12-14T19:04:10.193Z",
       "autoFinalized": false,
       "tlConfirmations": {},
       "publishedBy": "MGR001",
-      "publishedAt": "2026-12-13T16:48:37.831Z",
+      "publishedAt": "2026-12-13T19:04:10.193Z",
       "submittedBy": "MGR001",
-      "submittedAt": "2026-12-13T16:48:37.831Z",
+      "submittedAt": "2026-12-13T19:04:10.193Z",
       "approvedBy": "MGR001",
-      "approvedAt": "2026-12-13T16:48:37.831Z",
+      "approvedAt": "2026-12-13T19:04:10.193Z",
       "managerNote": "Approved Support & Leadership schedule for current week."
     },
     {
@@ -369,34 +390,34 @@
       "days": 7,
       "status": "APPROVED",
       "createdBy": "WFM001",
-      "createdAt": "2026-12-06T18:48:37.831Z",
+      "createdAt": "2026-12-06T21:04:10.193Z",
       "reviewWindowHours": 24,
       "reviewWindowSetBy": "Arjun Deshmukh",
       "reviewWindowSetByRole": "WFM",
-      "reviewDeadlineAt": "2026-12-07T18:48:37.831Z",
+      "reviewDeadlineAt": "2026-12-07T21:04:10.193Z",
       "autoFinalized": false,
       "tlConfirmations": {
         "TL001": {
           "tlEmpId": "TL001",
           "tlName": "Ananya Verma",
           "team": "Alpha Voice",
-          "confirmedAt": "2026-12-06T18:48:37.831Z",
+          "confirmedAt": "2026-12-06T21:04:10.193Z",
           "mode": "MANUAL"
         },
         "TL002": {
           "tlEmpId": "TL002",
           "tlName": "Karthik Rao",
           "team": "Bravo Priority",
-          "confirmedAt": "2026-12-06T18:48:37.831Z",
+          "confirmedAt": "2026-12-06T21:04:10.193Z",
           "mode": "MANUAL"
         }
       },
       "publishedBy": "WFM001",
-      "publishedAt": "2026-12-06T18:48:37.831Z",
+      "publishedAt": "2026-12-06T21:04:10.193Z",
       "submittedBy": "WFM001",
-      "submittedAt": "2026-12-06T18:48:37.831Z",
+      "submittedAt": "2026-12-06T21:04:10.193Z",
       "approvedBy": "MGR001",
-      "approvedAt": "2026-12-06T18:48:37.831Z",
+      "approvedAt": "2026-12-06T21:04:10.193Z",
       "managerNote": "Finalized and locked after all TL sign-offs."
     }
   ],
@@ -408,7 +429,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -417,7 +438,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -426,7 +447,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -435,7 +456,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -444,7 +465,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -453,7 +474,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -462,7 +483,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -471,7 +492,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -480,7 +501,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -489,7 +510,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -498,7 +519,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -507,7 +528,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -516,7 +537,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -525,7 +546,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -534,7 +555,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -543,7 +564,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -552,7 +573,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -561,7 +582,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -570,7 +591,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -579,7 +600,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -588,7 +609,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -597,7 +618,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -606,7 +627,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -615,7 +636,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -624,7 +645,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -633,7 +654,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -642,7 +663,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -651,7 +672,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -660,7 +681,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -669,7 +690,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -678,7 +699,7 @@
       "shift": "09:00-18:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T17:48:37.831Z"
+      "updatedAt": "2026-12-13T20:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -687,7 +708,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -696,7 +717,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -705,7 +726,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -714,7 +735,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -723,7 +744,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -732,7 +753,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -741,7 +762,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -750,7 +771,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -759,7 +780,7 @@
       "shift": "06:00-15:00",
       "originalShift": "06:00-15:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -768,7 +789,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -777,7 +798,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -786,7 +807,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -795,7 +816,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -804,7 +825,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -813,7 +834,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -822,7 +843,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -831,7 +852,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -840,7 +861,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -849,7 +870,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -858,7 +879,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -867,7 +888,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -876,7 +897,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -885,7 +906,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -894,7 +915,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -903,7 +924,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -912,7 +933,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -921,7 +942,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -930,7 +951,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -939,7 +960,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -948,7 +969,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -957,7 +978,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -966,7 +987,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -975,7 +996,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -984,7 +1005,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -993,7 +1014,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1002,7 +1023,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1011,7 +1032,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1020,7 +1041,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1029,7 +1050,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1038,7 +1059,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1047,7 +1068,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1056,7 +1077,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1065,7 +1086,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1074,7 +1095,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1083,7 +1104,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1092,7 +1113,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1101,7 +1122,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1110,7 +1131,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1119,7 +1140,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1128,7 +1149,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1137,7 +1158,7 @@
       "shift": "17:00-02:00",
       "originalShift": "17:00-02:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1146,7 +1167,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1155,7 +1176,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1164,7 +1185,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1173,7 +1194,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1182,7 +1203,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1191,7 +1212,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1200,7 +1221,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1209,7 +1230,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1218,7 +1239,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1227,7 +1248,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1236,7 +1257,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1245,7 +1266,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1254,7 +1275,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1263,7 +1284,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1272,7 +1293,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1281,7 +1302,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1290,7 +1311,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1299,7 +1320,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1308,7 +1329,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1317,7 +1338,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1326,7 +1347,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1335,7 +1356,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-CURRENT",
@@ -1344,7 +1365,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1353,7 +1374,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1362,7 +1383,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1371,7 +1392,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1380,7 +1401,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1389,7 +1410,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1398,7 +1419,7 @@
       "shift": "18:30-03:30",
       "originalShift": "18:30-03:30",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-PREV",
@@ -1407,7 +1428,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "WFM001",
-      "updatedAt": "2026-12-06T18:48:37.831Z"
+      "updatedAt": "2026-12-06T21:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1416,7 +1437,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1425,7 +1446,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1434,7 +1455,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1443,7 +1464,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1452,7 +1473,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1461,7 +1482,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1470,7 +1491,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1479,7 +1500,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1488,7 +1509,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1497,7 +1518,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1506,7 +1527,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1515,7 +1536,7 @@
       "shift": "11:00-20:00",
       "originalShift": "11:00-20:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1524,7 +1545,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1533,7 +1554,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1542,7 +1563,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1551,7 +1572,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1560,7 +1581,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1569,7 +1590,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1578,7 +1599,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1587,7 +1608,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1596,7 +1617,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1605,7 +1626,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1614,7 +1635,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1623,7 +1644,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1632,7 +1653,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1641,7 +1662,7 @@
       "shift": "09:00-18:00",
       "originalShift": "09:00-18:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1650,7 +1671,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1659,7 +1680,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1668,7 +1689,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1677,7 +1698,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1686,7 +1707,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1695,7 +1716,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1704,7 +1725,7 @@
       "shift": "14:00-23:00",
       "originalShift": "14:00-23:00",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1713,7 +1734,7 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     },
     {
       "rosterId": "DEMO-RST-SUPPORT",
@@ -1722,7 +1743,70 @@
       "shift": "WO",
       "originalShift": "WO",
       "updatedBy": "MGR001",
-      "updatedAt": "2026-12-13T16:48:37.831Z"
+      "updatedAt": "2026-12-13T19:04:10.193Z"
+    },
+    {
+      "rosterId": "DEMO-RST-SUPPORT",
+      "empId": "SUP001",
+      "date": "2026-12-14",
+      "shift": "09:00-18:00",
+      "originalShift": "09:00-18:00",
+      "updatedBy": "MGR001",
+      "updatedAt": "2026-12-13T19:04:10.193Z"
+    },
+    {
+      "rosterId": "DEMO-RST-SUPPORT",
+      "empId": "SUP001",
+      "date": "2026-12-15",
+      "shift": "09:00-18:00",
+      "originalShift": "09:00-18:00",
+      "updatedBy": "MGR001",
+      "updatedAt": "2026-12-13T19:04:10.193Z"
+    },
+    {
+      "rosterId": "DEMO-RST-SUPPORT",
+      "empId": "SUP001",
+      "date": "2026-12-16",
+      "shift": "09:00-18:00",
+      "originalShift": "09:00-18:00",
+      "updatedBy": "MGR001",
+      "updatedAt": "2026-12-13T19:04:10.193Z"
+    },
+    {
+      "rosterId": "DEMO-RST-SUPPORT",
+      "empId": "SUP001",
+      "date": "2026-12-17",
+      "shift": "09:00-18:00",
+      "originalShift": "09:00-18:00",
+      "updatedBy": "MGR001",
+      "updatedAt": "2026-12-13T19:04:10.193Z"
+    },
+    {
+      "rosterId": "DEMO-RST-SUPPORT",
+      "empId": "SUP001",
+      "date": "2026-12-18",
+      "shift": "09:00-18:00",
+      "originalShift": "09:00-18:00",
+      "updatedBy": "MGR001",
+      "updatedAt": "2026-12-13T19:04:10.193Z"
+    },
+    {
+      "rosterId": "DEMO-RST-SUPPORT",
+      "empId": "SUP001",
+      "date": "2026-12-19",
+      "shift": "WO",
+      "originalShift": "WO",
+      "updatedBy": "MGR001",
+      "updatedAt": "2026-12-13T19:04:10.193Z"
+    },
+    {
+      "rosterId": "DEMO-RST-SUPPORT",
+      "empId": "SUP001",
+      "date": "2026-12-20",
+      "shift": "WO",
+      "originalShift": "WO",
+      "updatedBy": "MGR001",
+      "updatedAt": "2026-12-13T19:04:10.193Z"
     }
   ],
   "requests": [
@@ -1739,7 +1823,7 @@
       "reason": "Mutual shift swap between Riya and Kabir for Thursday afternoon coverage.",
       "status": "PENDING_MANAGER",
       "raisedBy": "TL001",
-      "raisedAt": "2026-12-13T17:48:37.831Z",
+      "raisedAt": "2026-12-13T20:04:10.193Z",
       "actionBy": "",
       "actionAt": "",
       "actionNote": "",
@@ -1758,7 +1842,7 @@
       "reason": "Family medical appointment — planned leave request for Friday.",
       "status": "PENDING_MANAGER",
       "raisedBy": "TL002",
-      "raisedAt": "2026-12-13T17:48:37.831Z",
+      "raisedAt": "2026-12-13T20:04:10.193Z",
       "actionBy": "",
       "actionAt": "",
       "actionNote": "",
@@ -1777,7 +1861,7 @@
       "reason": "Move Week Off from Thursday to Friday to balance Bravo Priority peak queue.",
       "status": "PENDING_MANAGER",
       "raisedBy": "TL002",
-      "raisedAt": "2026-12-13T17:48:37.831Z",
+      "raisedAt": "2026-12-13T20:04:10.193Z",
       "actionBy": "",
       "actionAt": "",
       "actionNote": "",
@@ -1796,9 +1880,9 @@
       "reason": "Aligned shift for Wednesday quality calibration session.",
       "status": "APPROVED",
       "raisedBy": "TL001",
-      "raisedAt": "2026-12-13T16:48:37.831Z",
+      "raisedAt": "2026-12-13T19:04:10.193Z",
       "actionBy": "MGR001",
-      "actionAt": "2026-12-13T17:48:37.831Z",
+      "actionAt": "2026-12-13T20:04:10.193Z",
       "actionNote": "Approved — calibration coverage verified.",
       "effectJson": "[{\"empId\":\"AG003\",\"empName\":\"Neha Joshi\",\"date\":\"2026-12-16\",\"before\":\"06:00-15:00\",\"after\":\"09:00-18:00\"}]"
     }
@@ -1820,7 +1904,7 @@
       "leaveType": "PLANNED_LEAVE",
       "reason": "Planned outstation family function (Week + 2).",
       "status": "PENDING_TL",
-      "createdAt": "2026-12-13T17:48:37.831Z",
+      "createdAt": "2026-12-13T20:04:10.193Z",
       "tlReviewedBy": "",
       "tlReviewedByName": "",
       "tlReviewedAt": "",
@@ -1850,10 +1934,10 @@
       "leaveType": "CASUAL_LEAVE",
       "reason": "Personal errand — endorsed by TL002, awaiting Ops Manager final approval.",
       "status": "PENDING_FINAL",
-      "createdAt": "2026-12-13T16:48:37.831Z",
+      "createdAt": "2026-12-13T19:04:10.193Z",
       "tlReviewedBy": "TL002",
       "tlReviewedByName": "Karthik Rao",
-      "tlReviewedAt": "2026-12-13T17:48:37.831Z",
+      "tlReviewedAt": "2026-12-13T20:04:10.193Z",
       "tlComment": "Bravo Priority coverage confirmed; recommending approval.",
       "finalDecidedBy": "",
       "finalDecidedByName": "",
@@ -1880,14 +1964,14 @@
       "leaveType": "COMP_OFF",
       "reason": "Comp-off for holiday support shift.",
       "status": "APPROVED",
-      "createdAt": "2026-12-13T16:48:37.831Z",
+      "createdAt": "2026-12-13T19:04:10.193Z",
       "tlReviewedBy": "TL001",
       "tlReviewedByName": "Ananya Verma",
-      "tlReviewedAt": "2026-12-13T16:48:37.831Z",
+      "tlReviewedAt": "2026-12-13T19:04:10.193Z",
       "tlComment": "Verified comp-off eligibility.",
       "finalDecidedBy": "MGR001",
       "finalDecidedByName": "Rajesh Kulkarni",
-      "finalDecidedAt": "2026-12-13T17:48:37.831Z",
+      "finalDecidedAt": "2026-12-13T20:04:10.193Z",
       "finalComment": "Approved — WFM will mark CO during Week + 2 upload.",
       "rosterMarked": false,
       "rosterMarkedRosterId": "",
@@ -1906,7 +1990,7 @@
       "note": "Logged in on time",
       "markedBy": "TL001",
       "markedByRole": "TL",
-      "markedAt": "2026-12-13T17:48:37.831Z"
+      "markedAt": "2026-12-13T20:04:10.193Z"
     },
     {
       "date": "2026-12-14",
@@ -1918,7 +2002,7 @@
       "note": "Informed TL of transit delay",
       "markedBy": "TL001",
       "markedByRole": "TL",
-      "markedAt": "2026-12-13T17:48:37.831Z"
+      "markedAt": "2026-12-13T20:04:10.193Z"
     },
     {
       "date": "2026-12-14",
@@ -1930,7 +2014,7 @@
       "note": "Approved WFH login",
       "markedBy": "TL001",
       "markedByRole": "TL",
-      "markedAt": "2026-12-13T17:48:37.831Z"
+      "markedAt": "2026-12-13T20:04:10.193Z"
     },
     {
       "date": "2026-12-14",
@@ -1942,7 +2026,7 @@
       "note": "On floor",
       "markedBy": "TL002",
       "markedByRole": "TL",
-      "markedAt": "2026-12-13T17:48:37.831Z"
+      "markedAt": "2026-12-13T20:04:10.193Z"
     },
     {
       "date": "2026-12-14",
@@ -1954,7 +2038,7 @@
       "note": "Unplanned absence — follow-up initiated",
       "markedBy": "TL002",
       "markedByRole": "TL",
-      "markedAt": "2026-12-13T17:48:37.831Z"
+      "markedAt": "2026-12-13T20:04:10.193Z"
     },
     {
       "date": "2026-12-14",
@@ -1966,12 +2050,12 @@
       "note": "On floor leading Alpha Voice",
       "markedBy": "MGR001",
       "markedByRole": "MANAGER",
-      "markedAt": "2026-12-13T17:48:37.831Z"
+      "markedAt": "2026-12-13T20:04:10.193Z"
     }
   ],
   "auditLog": [
     {
-      "timestamp": "2026-12-13T17:48:37.831Z",
+      "timestamp": "2026-12-13T20:04:10.193Z",
       "empId": "TL002",
       "role": "TL",
       "action": "RAISE_REQUEST",
@@ -1980,7 +2064,7 @@
       "details": "Raised WO_CHANGE request for AG005 (Pooja Iyer)."
     },
     {
-      "timestamp": "2026-12-13T17:48:37.831Z",
+      "timestamp": "2026-12-13T20:04:10.193Z",
       "empId": "TL001",
       "role": "TL",
       "action": "RAISE_REQUEST",
@@ -1989,7 +2073,7 @@
       "details": "Raised SWAP request between AG001 (Riya Sharma) and AG002 (Kabir Mehta)."
     },
     {
-      "timestamp": "2026-12-13T17:48:37.831Z",
+      "timestamp": "2026-12-13T20:04:10.193Z",
       "empId": "MGR001",
       "role": "MANAGER",
       "action": "APPROVE_REQUEST",
@@ -1998,7 +2082,7 @@
       "details": "Approved SHIFT_CHANGE for AG003 (Neha Joshi) to 09:00-18:00."
     },
     {
-      "timestamp": "2026-12-13T16:48:37.831Z",
+      "timestamp": "2026-12-13T19:04:10.193Z",
       "empId": "WFM001",
       "role": "WFM",
       "action": "UPLOAD_ROSTER",
@@ -2192,7 +2276,7 @@
   "notifications": [
     {
       "id": "DEMO-NOTIF-1",
-      "timestamp": "2026-12-13T16:48:37.831Z",
+      "timestamp": "2026-12-13T19:04:10.193Z",
       "event": "TENTATIVE_ROSTER_UPLOADED",
       "recipients": [
         "vikram.malhotra@demo.vertex.local",
@@ -2201,6 +2285,7 @@
         "arjun.deshmukh@demo.vertex.local",
         "ananya.verma@demo.vertex.local",
         "karthik.rao@demo.vertex.local",
+        "deepak.kulkarni@demo.vertex.local",
         "riya.sharma@demo.vertex.local",
         "kabir.mehta@demo.vertex.local",
         "neha.joshi@demo.vertex.local",
@@ -2229,11 +2314,11 @@
       "targetEmpIds": [],
       "title": "Tentative Roster Uploaded — 24 Hours Review Window",
       "message": "The tentative roster \"Current Week Agent Roster (2026-12-14)\" has been uploaded by Arjun Deshmukh (WFM). Please review and validate the roster within 24 Hours and if you have any change request kindly raise the same and ensure to get it approved from your dedicated manager within 24 Hours. Post 24 Hours there will be no further change picked or entertained.",
-      "deadlineAt": "2026-12-14T16:48:37.831Z",
+      "deadlineAt": "2026-12-14T19:04:10.193Z",
       "reviewWindowHours": 24,
       "createdBy": "WFM001",
       "createdByName": "Arjun Deshmukh",
-      "createdAt": "2026-12-13T16:48:37.831Z",
+      "createdAt": "2026-12-13T19:04:10.193Z",
       "requiresPopup": true,
       "acknowledgedBy": []
     },
@@ -2248,11 +2333,11 @@
       "targetEmpIds": [],
       "title": "Tentative Roster Updated",
       "message": "The tentative roster \"Current Week Agent Roster (2026-12-14)\" has been uploaded. Please review your schedule within 24 Hours, and if you have any concern, kindly reach out to your designated Team Leader or Operations Manager within 24 Hours. Post 24 Hours, no further changes will be picked or entertained.",
-      "deadlineAt": "2026-12-14T16:48:37.831Z",
+      "deadlineAt": "2026-12-14T19:04:10.193Z",
       "reviewWindowHours": 24,
       "createdBy": "WFM001",
       "createdByName": "Arjun Deshmukh",
-      "createdAt": "2026-12-13T16:48:37.831Z",
+      "createdAt": "2026-12-13T19:04:10.193Z",
       "requiresPopup": true,
       "acknowledgedBy": []
     },
@@ -2269,11 +2354,11 @@
       "targetEmpIds": [],
       "title": "Tentative Roster Uploaded — 24 Hours Review Window",
       "message": "Arjun Deshmukh (WFM) uploaded \"Current Week Agent Roster (2026-12-14)\" with a 24-hour TL change request window. 3 change requests are currently awaiting Manager review.",
-      "deadlineAt": "2026-12-14T16:48:37.831Z",
+      "deadlineAt": "2026-12-14T19:04:10.193Z",
       "reviewWindowHours": 24,
       "createdBy": "WFM001",
       "createdByName": "Arjun Deshmukh",
-      "createdAt": "2026-12-13T16:48:37.831Z",
+      "createdAt": "2026-12-13T19:04:10.193Z",
       "requiresPopup": false,
       "acknowledgedBy": []
     }

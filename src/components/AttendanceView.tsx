@@ -180,7 +180,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 }) => {
   const isViewOnlyOthers = user.role === 'OTHERS';
   const [viewMode, setViewMode] = useState<AttendanceViewMode>(
-    user.role === 'AGENT' || user.role === 'OTHERS' ? 'ALL_STAFF' : 'SHIFT_WISE',
+    user.role === 'AGENT' || user.role === 'SUPPORT_STAFF' || user.role === 'OTHERS'
+      ? 'ALL_STAFF'
+      : 'SHIFT_WISE',
   );
   const [data, setData] = useState<AttendanceDayResponse | null>(null);
   const [selectedDate, setSelectedDate] = useState('');

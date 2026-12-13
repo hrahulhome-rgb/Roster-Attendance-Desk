@@ -152,6 +152,19 @@ const DEMO_PERSONA_META: Record<
     ],
     featured: false,
   },
+  SUP001: {
+    badgeText: 'Support Staff (Alpha)',
+    highlightSummary:
+      'Rostered strictly inside the Support Staff roster. Views own shifts, all Support Staff shifts, reporting manager (TL001) agents shifts, and has Plan Your Leave access.',
+    recommendedStartTab: 'myroster',
+    capabilities: [
+      'Rostered inside Support Staff roster only (never in Agent-only uploads)',
+      'View own schedule, Support Staff shifts & reporting manager agents shifts',
+      'Submit and withdraw Week + 2 planned leave in Plan Your Leave',
+      'Cannot see other managers/TLs agents or access admin/change request actions',
+    ],
+    featured: true,
+  },
   AG001: {
     badgeText: 'Alpha Voice Agent',
     highlightSummary:
@@ -290,6 +303,7 @@ function buildDemoUsers(now: string): UserRecord[] {
     ),
     base('TL001', 'Ananya Verma', 'ananya.verma@demo.vertex.local', 'TL', 'Team Leader', 'Alpha Voice', 'MGR001'),
     base('TL002', 'Karthik Rao', 'karthik.rao@demo.vertex.local', 'TL', 'Team Leader', 'Bravo Priority', 'MGR001'),
+    base('SUP001', 'Deepak Kulkarni', 'deepak.kulkarni@demo.vertex.local', 'SUPPORT_STAFF', 'Support Staff', 'Alpha Voice', 'TL001'),
     base('AG001', 'Riya Sharma', 'riya.sharma@demo.vertex.local', 'AGENT', 'Customer Support Executive', 'Alpha Voice', 'TL001'),
     base('AG002', 'Kabir Mehta', 'kabir.mehta@demo.vertex.local', 'AGENT', 'Customer Support Executive', 'Alpha Voice', 'TL001'),
     base('AG003', 'Neha Joshi', 'neha.joshi@demo.vertex.local', 'AGENT', 'Senior Support Executive', 'Alpha Voice', 'TL001'),
@@ -460,6 +474,7 @@ export function buildFullDemoDatabase(): DatabaseSchema {
     WFM001: ['09:00-18:00', '09:00-18:00', '09:00-18:00', '09:00-18:00', '09:00-18:00', 'WO', 'WO'],
     TL001: ['09:00-18:00', '09:00-18:00', '09:00-18:00', '09:00-18:00', '09:00-18:00', 'WO', 'WO'],
     TL002: ['14:00-23:00', '14:00-23:00', '14:00-23:00', '14:00-23:00', '14:00-23:00', 'WO', 'WO'],
+    SUP001: ['09:00-18:00', '09:00-18:00', '09:00-18:00', '09:00-18:00', '09:00-18:00', 'WO', 'WO'],
   };
 
   for (const [empId, pattern] of Object.entries(supportPatterns)) {
@@ -929,10 +944,17 @@ function buildPersonaInfo(u: PublicUser): DemoPersonaInfo {
     highlightSummary:
       u.role === 'AGENT'
         ? `View personal shifts in My Roster, check attendance, and submit Week + 2 leave plans as ${u.name}.`
+        : u.role === 'SUPPORT_STAFF'
+          ? `View personal roster, Support Staff shifts, reporting manager's agents' shifts, and Plan Your Leave as ${u.name}.`
+          : u.role === 'OTHERS'
+            ? `View-only access to Agents & Team Leaders rosters and marked attendance status as ${u.name}.`
+            : `Explore full ${u.role} workflows in the isolated demo workspace.`,
+    recommendedStartTab:
+      u.role === 'AGENT' || u.role === 'SUPPORT_STAFF'
+        ? 'myroster'
         : u.role === 'OTHERS'
-          ? `View-only access to Agents & Team Leaders rosters and marked attendance status as ${u.name}.`
-          : `Explore full ${u.role} workflows in the isolated demo workspace.`,
-    recommendedStartTab: u.role === 'AGENT' ? 'myroster' : u.role === 'OTHERS' ? 'grid' : 'dashboard',
+          ? 'grid'
+          : 'dashboard',
     capabilities:
       u.role === 'AGENT'
         ? [
@@ -940,13 +962,19 @@ function buildPersonaInfo(u: PublicUser): DemoPersonaInfo {
             'Submit & track Week + 2 planned leave requests',
             'Review own daily attendance records',
           ]
-        : u.role === 'OTHERS'
+        : u.role === 'SUPPORT_STAFF'
           ? [
-              'View Agents & Team Leaders rosters only (read-only)',
-              'View marked Daily Attendance status for Agents & Team Leaders',
-              'Search & filter by Name, Shift, and Reporting TL',
+              'View own roster, Support Staff shifts & reporting manager agents shifts',
+              'Submit & track Week + 2 planned leave requests',
+              'Review own daily attendance records',
             ]
-          : ['Access full role-specific workflows in the isolated demo workspace'],
+          : u.role === 'OTHERS'
+            ? [
+                'View Agents & Team Leaders rosters only (read-only)',
+                'View marked Daily Attendance status for Agents & Team Leaders',
+                'Search & filter by Name, Shift, and Reporting TL',
+              ]
+            : ['Access full role-specific workflows in the isolated demo workspace'],
     featured: false,
   };
 }

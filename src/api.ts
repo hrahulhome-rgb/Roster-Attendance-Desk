@@ -366,6 +366,8 @@ export function roleLabel(role: string): string {
       return 'Workforce Planner';
     case 'TL':
       return 'Team Lead';
+    case 'SUPPORT_STAFF':
+      return 'Support Staff';
     case 'AGENT':
       return 'Agent';
     case 'OTHERS':

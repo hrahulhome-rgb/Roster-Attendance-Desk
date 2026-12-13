@@ -1,4 +1,4 @@
-export type Role = 'SUPER_ADMIN' | 'MANAGER' | 'WFM' | 'TL' | 'AGENT' | 'OTHERS';
+export type Role = 'SUPER_ADMIN' | 'MANAGER' | 'WFM' | 'TL' | 'SUPPORT_STAFF' | 'AGENT' | 'OTHERS';
 export type UserStatus = 'ACTIVE' | 'INACTIVE';
 export type RosterStatus = 'DRAFT' | 'REVIEW' | 'PENDING_APPROVAL' | 'APPROVED' | 'ARCHIVED';
 export type RequestType = 'SWAP' | 'LEAVE' | 'COMP_OFF' | 'WO_CHANGE' | 'SHIFT_CHANGE';

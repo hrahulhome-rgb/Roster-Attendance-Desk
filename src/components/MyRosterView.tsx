@@ -21,7 +21,7 @@ interface MyRosterDay {
 }
 
 interface LeadershipSchedule {
-  relation: 'TEAM_LEADER' | 'WORKFORCE_PLANNER' | 'OPERATIONS_MANAGER';
+  relation: 'TEAM_LEADER' | 'WORKFORCE_PLANNER' | 'OPERATIONS_MANAGER' | 'SUPPORT_STAFF';
   empId: string;
   name: string;
   email: string;
@@ -29,6 +29,18 @@ interface LeadershipSchedule {
   designation: string;
   team: string;
   isDirectLead?: boolean;
+  days: MyRosterDay[];
+}
+
+interface ReportingAgentSchedule {
+  empId: string;
+  name: string;
+  email: string;
+  role: Role;
+  designation: string;
+  team: string;
+  tlId: string;
+  tlName: string;
   days: MyRosterDay[];
 }
 
@@ -51,6 +63,8 @@ interface MyRosterResponse {
   days: MyRosterDay[];
   requests: MyRosterRequest[];
   leadershipSchedules?: LeadershipSchedule[];
+  reportingAgentsSchedules?: ReportingAgentSchedule[];
+  reportingManagerInfo?: { empId: string; name: string; role: Role; team: string } | null;
 }
 
 interface MyRosterViewProps {
@@ -107,7 +121,7 @@ export const MyRosterView: React.FC<MyRosterViewProps> = ({ user, initialRosterI
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
   const [data, setData] = useState<MyRosterResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [leaderRoleFilter, setLeaderRoleFilter] = useState<'ALL' | 'MANAGER' | 'WFM' | 'TL'>('ALL');
+  const [leaderRoleFilter, setLeaderRoleFilter] = useState<'ALL' | 'MANAGER' | 'WFM' | 'TL' | 'SUPPORT_STAFF'>('ALL');
   const [leaderSearch, setLeaderSearch] = useState('');
 
   const load = async (rosterId?: string) => {
@@ -505,22 +519,27 @@ export const MyRosterView: React.FC<MyRosterViewProps> = ({ user, initialRosterI
         });
 
         const sectionTitle =
-          user.role === 'AGENT'
-            ? 'Operations Managers, Workforce Planners (WFM) & Team Leads Roster'
-            : user.role === 'TL'
-              ? 'Workforce Planners (WFM) & Operations Managers Roster'
-              : user.role === 'MANAGER'
-                ? 'Workforce Planners (WFM) & Team Leads Roster'
-                : 'Leadership & Workforce Planner (WFM) Roster';
+          user.role === 'SUPPORT_STAFF'
+            ? 'Support Staff, Team Leads, WFM & Managers Roster'
+            : user.role === 'AGENT'
+              ? 'Operations Managers, Workforce Planners (WFM), Team Leads & Support Staff Roster'
+              : user.role === 'TL'
+                ? 'Workforce Planners (WFM), Operations Managers & Support Staff Roster'
+                : user.role === 'MANAGER'
+                  ? 'Workforce Planners (WFM), Team Leads & Support Staff Roster'
+                  : 'Support Staff, Leadership & WFM Roster';
 
         const sectionSubtitle =
-          user.role === 'AGENT'
-            ? 'Live schedules for all Team Leads, Workforce Planners, and Operations Managers irrespective of reporting line'
-            : 'Live WFM and leadership schedules across the selected roster period';
+          user.role === 'SUPPORT_STAFF'
+            ? 'Live Support Staff and leadership shifts across the selected roster period'
+            : user.role === 'AGENT'
+              ? 'Live schedules for all Team Leads, Support Staff, Workforce Planners, and Operations Managers'
+              : 'Live Support Staff, WFM, and leadership schedules across the selected roster period';
 
         const roleAccent = (r: Role) => {
           if (r === 'MANAGER') return 'text-blue-800';
           if (r === 'WFM') return 'text-teal-800';
+          if (r === 'SUPPORT_STAFF') return 'text-emerald-700';
           return 'text-indigo-700';
         };
 
@@ -549,12 +568,18 @@ export const MyRosterView: React.FC<MyRosterViewProps> = ({ user, initialRosterI
                     >
                       All ({allLeaders.length})
                     </button>
-                    {(['MANAGER', 'WFM', 'TL'] as const)
+                    {(['MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF'] as const)
                       .filter((r) => availableRoles.includes(r))
                       .map((r) => {
                         const cnt = allLeaders.filter((l) => l.role === r).length;
                         const label =
-                          r === 'MANAGER' ? 'Ops Mgr' : r === 'WFM' ? 'WFM' : 'Team Lead';
+                          r === 'MANAGER'
+                            ? 'Ops Mgr'
+                            : r === 'WFM'
+                              ? 'WFM'
+                              : r === 'SUPPORT_STAFF'
+                                ? 'Support Staff'
+                                : 'Team Lead';
                         return (
                           <button
                             key={r}
@@ -588,7 +613,7 @@ export const MyRosterView: React.FC<MyRosterViewProps> = ({ user, initialRosterI
 
             {filteredLeaders.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500 bg-white">
-                No matching Team Leads, Workforce Planners, or Operations Managers found.
+                No matching Support Staff, Team Leads, Workforce Planners, or Operations Managers found.
               </div>
             ) : (
               <>
@@ -697,6 +722,143 @@ export const MyRosterView: React.FC<MyRosterViewProps> = ({ user, initialRosterI
                             </div>
                           </td>
                           {leader.days.map((d) => (
+                            <td
+                              key={d.date}
+                              title={
+                                d.shift
+                                  ? `${d.shift} (${d.label})${d.sourceRosterTitle ? ` · ${d.sourceRosterTitle}` : ''}`
+                                  : 'Not scheduled for this date'
+                              }
+                              className={`border-b border-r border-slate-200/90 px-2.5 py-2.5 text-center font-mono text-[11px] tabular-nums ${
+                                d.shift ? getShiftStyleClasses(d.shift) : 'bg-slate-50/70 text-slate-400'
+                              }`}
+                            >
+                              <div>{d.shift || '—'}</div>
+                              {d.shift && <div className="text-[10px] font-sans opacity-80 truncate">{d.label}</div>}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        );
+      })()}
+
+      {/* Reporting Manager's Agents Schedule (Support Staff role only) */}
+      {user.role === 'SUPPORT_STAFF' && (() => {
+        const agents = data.reportingAgentsSchedules || [];
+        const mgr = data.reportingManagerInfo;
+        const datesList = data.dates || agents[0]?.days.map((d) => d.date) || [];
+
+        return (
+          <section className="surface-3d rounded-2xl overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-teal-50/55">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                <Users className="w-4 h-4 text-teal-700 shrink-0 mt-0.5 sm:mt-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                    Reporting Manager&apos;s Agents Shift Schedule ({agents.length})
+                  </h3>
+                  <p className="text-[11px] text-slate-600">
+                    {mgr
+                      ? `Agents mapped under ${mgr.name} (${mgr.empId} · ${roleLabel(mgr.role)}) across the selected roster period`
+                      : 'No reporting manager is currently assigned to your account. Ask Super Admin to set your Reporting Manager ID.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {agents.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500 bg-white">
+                No active agents found under your reporting manager for this period.
+              </div>
+            ) : (
+              <>
+                <div className="md:hidden divide-y divide-slate-200/80 bg-white">
+                  {agents.map((ag) => (
+                    <div key={ag.empId} className="p-4 space-y-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900 truncate">
+                          {ag.name}{' '}
+                          <span className="font-mono text-xs font-normal text-slate-500">({ag.empId})</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {ag.team}
+                          {ag.tlName ? ` · TL: ${ag.tlName}` : ''}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {ag.days.map((d) => {
+                          const { dayLabel, weekday } = formatShortDate(d.date);
+                          return (
+                            <div
+                              key={d.date}
+                              className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-2.5 space-y-1"
+                            >
+                              <div className="text-[10px] font-mono font-semibold text-slate-600">
+                                {weekday} · {dayLabel}
+                              </div>
+                              {d.shift ? (
+                                <div
+                                  className={`rounded-lg px-2 py-1 border font-mono text-[11px] text-center tabular-nums ${getShiftStyleClasses(d.shift)}`}
+                                >
+                                  {d.shift}
+                                </div>
+                              ) : (
+                                <div className="text-[11px] text-slate-400 text-center py-1">Not scheduled</div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto roster-scroll bg-white">
+                  <table className="border-separate border-spacing-0 w-max min-w-full text-xs">
+                    <thead>
+                      <tr>
+                        <th className="sticky left-0 z-20 bg-slate-100 text-slate-800 border-b border-r border-slate-200 px-5 py-3 text-left font-semibold min-w-[240px]">
+                          Agent &amp; Reporting TL
+                        </th>
+                        {datesList.map((dt) => {
+                          const { dayLabel, weekday } = formatShortDate(dt);
+                          const isWeekend = weekday === 'Sat' || weekday === 'Sun';
+                          return (
+                            <th
+                              key={dt}
+                              className={`border-b border-r border-slate-200 px-3 py-2.5 text-center min-w-[104px] ${
+                                isWeekend ? 'bg-slate-200/75 text-slate-800' : 'bg-slate-100 text-slate-800'
+                              }`}
+                            >
+                              <div className="font-mono font-bold tabular-nums">{dayLabel}</div>
+                              <div className="text-[11px] font-normal text-slate-500">{weekday}</div>
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {agents.map((ag) => (
+                        <tr key={ag.empId} className="group">
+                          <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-b border-r border-slate-200 px-4 py-3 max-w-[240px]">
+                            <div className="font-bold text-slate-900 truncate" title={`${ag.name} (${ag.empId})`}>
+                              {ag.name}{' '}
+                              <span className="font-mono text-[11px] font-normal text-slate-500">({ag.empId})</span>
+                            </div>
+                            <div className="text-[11px] text-slate-600 truncate">{ag.team}</div>
+                            {ag.tlName && (
+                              <div className="text-[10px] text-slate-500 truncate">
+                                TL: {ag.tlName} ({ag.tlId})
+                              </div>
+                            )}
+                          </td>
+                          {ag.days.map((d) => (
                             <td
                               key={d.date}
                               title={

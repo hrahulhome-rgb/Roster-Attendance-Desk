@@ -239,7 +239,13 @@ export default function App() {
   const handleAuthenticated = (u: PublicUser, forceChange: boolean) => {
     setUser(u);
     setMustChangePwd(forceChange);
-    setActiveTab(u.role === 'OTHERS' ? 'grid' : u.role === 'AGENT' ? 'myroster' : 'dashboard');
+    setActiveTab(
+      u.role === 'OTHERS'
+        ? 'grid'
+        : u.role === 'AGENT' || u.role === 'SUPPORT_STAFF'
+          ? 'myroster'
+          : 'dashboard',
+    );
     if (forceChange) {
       setShowPwdModal(true);
     } else {
@@ -259,6 +265,10 @@ export default function App() {
       case 'myroster':
         return true;
       case 'grid':
+        return (
+          ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF'].includes(u.role) ||
+          Boolean(u.canFinalApprove)
+        );
       case 'requests':
         return ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL'].includes(u.role) || Boolean(u.canFinalApprove);
       case 'upload':
@@ -321,7 +331,11 @@ export default function App() {
 
         const requested = preferredTab as NavTab | undefined;
         let nextTab: NavTab =
-          res.user.role === 'OTHERS' ? 'grid' : res.user.role === 'AGENT' ? 'myroster' : 'dashboard';
+          res.user.role === 'OTHERS'
+            ? 'grid'
+            : res.user.role === 'AGENT' || res.user.role === 'SUPPORT_STAFF'
+              ? 'myroster'
+              : 'dashboard';
         if (requested && canAccessTabForUser(requested, res.user, true)) {
           nextTab = requested;
         } else if (demoMode && activeTab !== 'demo' && canAccessTabForUser(activeTab, res.user, true)) {
@@ -455,6 +469,9 @@ export default function App() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user || user.role !== 'SUPER_ADMIN') {
+      return;
+    }
     if (!profileDesignation.trim()) {
       notify('Please enter your designation.', true);
       return;
@@ -690,9 +707,9 @@ export default function App() {
     allowSupportRosterUploader?: boolean;
     count?: number;
   }> = [
-    { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT'] },
-    { id: 'grid', label: 'Roster Grid', shortLabel: 'Grid', icon: Table2, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'OTHERS'], allowFinalApprover: true },
-    { id: 'attendance', label: 'Daily Attendance', shortLabel: 'Attend', icon: ClipboardCheck, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT', 'OTHERS'] },
+    { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT'] },
+    { id: 'grid', label: 'Roster Grid', shortLabel: 'Grid', icon: Table2, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'OTHERS'], allowFinalApprover: true },
+    { id: 'attendance', label: 'Daily Attendance', shortLabel: 'Attend', icon: ClipboardCheck, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT', 'OTHERS'] },
     { id: 'upload', label: 'Upload Roster', shortLabel: 'Upload', icon: Upload, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM'], allowSupportRosterUploader: true },
     {
       id: 'requests',
@@ -708,9 +725,9 @@ export default function App() {
       label: 'Plan Your Leave',
       shortLabel: 'Leave Plan',
       icon: CalendarPlus,
-      roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT'],
+      roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT'],
     },
-    { id: 'myroster', label: 'My Roster', shortLabel: 'Schedule', icon: CalendarDays, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT'] },
+    { id: 'myroster', label: 'My Roster', shortLabel: 'Schedule', icon: CalendarDays, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT'] },
     { id: 'users', label: 'Users', shortLabel: 'Users', icon: Users, roles: ['SUPER_ADMIN'] },
     { id: 'demo', label: 'Demo Accounts', shortLabel: 'Demo', icon: FlaskConical, roles: ['SUPER_ADMIN'] },
     { id: 'sheetdb', label: 'Google Sheet DB', shortLabel: 'Sheet DB', icon: Database, roles: ['SUPER_ADMIN'] },
@@ -1000,6 +1017,7 @@ export default function App() {
                     { empId: 'WFM001', label: 'WFM' },
                     { empId: 'TL001', label: 'Team Lead' },
                     { empId: 'MGR001', label: 'Ops Manager' },
+                    { empId: 'SUP001', label: 'Support Staff' },
                     { empId: 'AG001', label: 'Agent' },
                     { empId: 'OTH001', label: 'Others' },
                     { empId: 'DEMO_SA01', label: 'Demo Admin' },
@@ -1731,19 +1749,35 @@ export default function App() {
                 <label htmlFor="profileDesigInput" className="block text-xs font-semibold text-slate-700 mb-1">
                   Designation (Visible Across Directory &amp; Rosters)
                 </label>
-                <input
-                  id="profileDesigInput"
-                  type="text"
-                  maxLength={80}
-                  value={profileDesignation}
-                  onChange={(e) => setProfileDesignation(e.target.value)}
-                  placeholder="e.g. Senior Operations Manager, Assistant Manager - WFM, Senior Team Lead"
-                  required
-                  className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Your Login Role ({roleLabel(user.role)}) controls workspace permissions; your Designation lets everyone know your exact title.
-                </p>
+                {user.role === 'SUPER_ADMIN' ? (
+                  <>
+                    <input
+                      id="profileDesigInput"
+                      type="text"
+                      maxLength={80}
+                      value={profileDesignation}
+                      onChange={(e) => setProfileDesignation(e.target.value)}
+                      placeholder="e.g. Senior Operations Manager, Assistant Manager - WFM, Senior Team Lead"
+                      required
+                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Your Login Role ({roleLabel(user.role)}) controls workspace permissions; your Designation lets everyone know your exact title.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div
+                      id="profileDesigInput"
+                      className="w-full min-h-[44px] px-3 py-2.5 text-xs font-medium text-slate-800 border border-slate-200 rounded-xl bg-slate-50 flex items-center"
+                    >
+                      {user.designation || roleLabel(user.role)}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Role and designation changes are managed by Super Admin only.
+                    </p>
+                  </>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
@@ -1764,15 +1798,17 @@ export default function App() {
                     onClick={() => setShowProfileModal(false)}
                     className="btn-3d-secondary min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl"
                   >
-                    Cancel
+                    {user.role === 'SUPER_ADMIN' ? 'Cancel' : 'Close'}
                   </button>
-                  <button
-                    type="submit"
-                    disabled={profileBusy}
-                    className="btn-3d-primary min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl"
-                  >
-                    {profileBusy ? 'Saving...' : 'Save Designation'}
-                  </button>
+                  {user.role === 'SUPER_ADMIN' && (
+                    <button
+                      type="submit"
+                      disabled={profileBusy}
+                      className="btn-3d-primary min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl"
+                    >
+                      {profileBusy ? 'Saving...' : 'Save Designation'}
+                    </button>
+                  )}
                 </div>
               </div>
             </form>
