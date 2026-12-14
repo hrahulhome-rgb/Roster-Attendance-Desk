@@ -506,7 +506,11 @@ export const UsersView: React.FC<UsersViewProps> = ({
         method: 'PATCH',
         body: { status: nextStatus },
       });
-      onNotify(`${u.empId} marked ${nextStatus}.`);
+      onNotify(
+        nextStatus === 'INACTIVE'
+          ? `${u.name} (${u.empId}) marked INACTIVE — login disabled automatically and active sessions signed out.`
+          : `${u.name} (${u.empId}) marked ACTIVE — login re-enabled.`,
+      );
       await loadUsers();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Status update failed.', true);
@@ -1142,8 +1146,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
                       </div>
                       <div className="text-right shrink-0">
                         <div className={`font-mono text-[11px] font-bold ${statusTextColor(u.status)}`}>{u.status}</div>
-                        {u.mustChangePwd && (
-                          <div className="text-[10px] font-semibold text-amber-700 mt-0.5">Pwd change pending</div>
+                        {u.status !== 'ACTIVE' ? (
+                          <div className="text-[10px] font-medium text-rose-700 mt-0.5">Login disabled</div>
+                        ) : (
+                          u.mustChangePwd && (
+                            <div className="text-[10px] font-semibold text-amber-700 mt-0.5">Pwd change pending</div>
+                          )
                         )}
                       </div>
                     </div>
@@ -1315,9 +1323,14 @@ export const UsersView: React.FC<UsersViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={busy || u.status !== 'ACTIVE'}
+                            title={
+                              u.status !== 'ACTIVE'
+                                ? 'Login is automatically disabled for inactive employees. Reactivate first to reset password.'
+                                : 'Generate a temporary password'
+                            }
                             onClick={() => handleResetPassword(u)}
-                            className="btn-3d-secondary py-2 text-xs font-semibold text-slate-700 rounded-xl min-h-[40px]"
+                            className="btn-3d-secondary py-2 text-xs font-semibold text-slate-700 rounded-xl min-h-[40px] disabled:opacity-45 disabled:cursor-not-allowed"
                           >
                             Reset Pwd
                           </button>
@@ -1625,8 +1638,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
                         </td>
                         <td className="px-4 py-3.5">
                           <span className={`font-mono font-bold ${statusTextColor(u.status)}`}>{u.status}</span>
-                          {u.mustChangePwd && (
-                            <div className="text-[11px] text-amber-700 font-medium">Must change pwd</div>
+                          {u.status !== 'ACTIVE' ? (
+                            <div className="text-[11px] text-rose-700 font-medium">Login disabled</div>
+                          ) : (
+                            u.mustChangePwd && (
+                              <div className="text-[11px] text-amber-700 font-medium">Must change pwd</div>
+                            )
                           )}
                         </td>
                         {isSuperAdmin && (
@@ -1640,9 +1657,14 @@ export const UsersView: React.FC<UsersViewProps> = ({
                             </button>
                             <button
                               type="button"
-                              disabled={busy}
+                              disabled={busy || u.status !== 'ACTIVE'}
+                              title={
+                                u.status !== 'ACTIVE'
+                                  ? 'Login is automatically disabled for inactive employees. Reactivate first to reset password.'
+                                  : 'Generate a temporary password'
+                              }
                               onClick={() => handleResetPassword(u)}
-                              className="text-slate-700 hover:underline font-medium"
+                              className="text-slate-700 hover:underline font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline"
                             >
                               Reset Pwd
                             </button>

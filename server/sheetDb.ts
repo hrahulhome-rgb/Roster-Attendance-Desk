@@ -7,7 +7,15 @@ import {
   type EffectiveSheetDbConfig,
   type PublicSheetDbStatus,
 } from './sheetConfig.ts';
-import { loadDb, registerDbSaveHook, replaceLoadedDb, withLock } from './db.ts';
+import {
+  clearTableCache,
+  loadDb,
+  registerDbSaveHook,
+  replaceLoadedDb,
+  saveDb,
+  withLock,
+} from './db.ts';
+import { destroySessionsForUser } from './auth.ts';
 import type { DatabaseSchema } from './types.ts';
 
 interface BridgeResponse {
@@ -788,6 +796,51 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
       }
 
       if (!isRemoteStrictlyNewer(remoteUpdatedAt, knownUpdatedAt)) {
+        // Even if the Snapshot timestamp did not advance, check whether an admin directly
+        // changed any employee's Status (ACTIVE/INACTIVE) in the Google Sheet Users tab.
+        if (Array.isArray(res.usersSheetRows) && res.usersSheetRows.length >= 2) {
+          const hdr = res.usersSheetRows[0].map((h) => String(h || '').trim().toLowerCase());
+          const iEmp = hdr.indexOf('empid');
+          const iStatus = hdr.indexOf('status');
+          if (iEmp >= 0 && iStatus >= 0) {
+            const sheetStatusMap = new Map<string, 'ACTIVE' | 'INACTIVE'>();
+            for (let r = 1; r < res.usersSheetRows.length; r++) {
+              const row = res.usersSheetRows[r] || [];
+              const empKey = String(row[iEmp] || '').trim().toUpperCase();
+              const rawStatus = String(row[iStatus] || '').trim().toUpperCase();
+              if (!empKey || (rawStatus !== 'ACTIVE' && rawStatus !== 'INACTIVE')) continue;
+              sheetStatusMap.set(empKey, rawStatus);
+            }
+            if (sheetStatusMap.size > 0) {
+              await withLock(() => {
+                if (localMutationSeq !== seqBeforePull || hasPendingLocalPush()) return;
+                const localDb = loadDb();
+                let statusChanged = false;
+                for (const u of localDb.users) {
+                  if (u.role === 'SUPER_ADMIN') continue;
+                  const sheetStatus = sheetStatusMap.get(u.empId.toUpperCase());
+                  if (!sheetStatus || sheetStatus === u.status) continue;
+                  u.status = sheetStatus;
+                  u.updatedAt = nowIso;
+                  if (sheetStatus === 'INACTIVE') {
+                    u.canFinalApprove = false;
+                    u.canUploadSupportRoster = false;
+                    u.canApproveLeavePlan = false;
+                    u.canModifyApprovedLeave = false;
+                    u.canEditApprovedRoster = false;
+                    destroySessionsForUser(u.empId);
+                  }
+                  statusChanged = true;
+                }
+                if (statusChanged) {
+                  saveDb(localDb, { skipSheetSync: true });
+                  clearTableCache('users');
+                }
+              });
+            }
+          }
+        }
+
         initialHydrationSucceeded = true;
         updateSyncTelemetry({
           spreadsheetName: res.spreadsheetName || cfg.spreadsheetName,
@@ -806,8 +859,8 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
       }
     }
 
-    // Reconcile salted credential hashes from the Users tab if returned by the bridge,
-    // ensuring credentials persisted in Users are always honored and never regress to defaults.
+    // Reconcile salted credential hashes and employee Status (ACTIVE/INACTIVE) from the Users tab
+    // if returned by the bridge, ensuring credentials persist and inactive users are disabled automatically.
     const incomingDb = res.db as DatabaseSchema;
     if (Array.isArray(res.usersSheetRows) && res.usersSheetRows.length >= 2) {
       const hdr = res.usersSheetRows[0].map((h) => String(h || '').trim().toLowerCase());
@@ -816,35 +869,72 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
       const iSalt = hdr.indexOf('passwordsalt');
       const iPwdAt = hdr.indexOf('passwordupdatedat');
       const iMust = hdr.indexOf('mustchangepwd');
-      if (iEmp >= 0 && iHash >= 0 && iSalt >= 0) {
+      const iStatus = hdr.indexOf('status');
+      if (iEmp >= 0) {
         const sheetCredMap = new Map<
           string,
           { hash: string; salt: string; pwdAt: string; mustChange: boolean | null }
         >();
+        const sheetStatusMap = new Map<string, 'ACTIVE' | 'INACTIVE'>();
         for (let r = 1; r < res.usersSheetRows.length; r++) {
           const row = res.usersSheetRows[r] || [];
           const empKey = String(row[iEmp] || '').trim().toUpperCase();
-          const hash = String(row[iHash] || '').trim();
-          const salt = String(row[iSalt] || '').trim();
-          if (!empKey || !hash || !salt) continue;
-          const pwdAt = iPwdAt >= 0 ? String(row[iPwdAt] || '').trim() : '';
-          const mustRaw = iMust >= 0 ? String(row[iMust] || '').trim().toUpperCase() : '';
-          const mustChange = mustRaw === 'TRUE' ? true : mustRaw === 'FALSE' ? false : null;
-          sheetCredMap.set(empKey, { hash, salt, pwdAt, mustChange });
-        }
-        for (const u of incomingDb.users) {
-          const sc = sheetCredMap.get(u.empId.toUpperCase());
-          if (!sc) continue;
-          const missingLocal = !u.passwordHash || !u.salt;
-          const sheetIsNewer =
-            Boolean(sc.pwdAt) && isRemoteStrictlyNewer(sc.pwdAt, u.passwordUpdatedAt || '');
-          if (missingLocal || sheetIsNewer) {
-            u.passwordHash = sc.hash;
-            u.salt = sc.salt;
-            if (sc.pwdAt) u.passwordUpdatedAt = sc.pwdAt;
-            if (sc.mustChange !== null) u.mustChangePwd = sc.mustChange;
+          if (!empKey) continue;
+          if (iStatus >= 0) {
+            const rawStatus = String(row[iStatus] || '').trim().toUpperCase();
+            if (rawStatus === 'ACTIVE' || rawStatus === 'INACTIVE') {
+              sheetStatusMap.set(empKey, rawStatus);
+            }
+          }
+          if (iHash >= 0 && iSalt >= 0) {
+            const hash = String(row[iHash] || '').trim();
+            const salt = String(row[iSalt] || '').trim();
+            if (hash && salt) {
+              const pwdAt = iPwdAt >= 0 ? String(row[iPwdAt] || '').trim() : '';
+              const mustRaw = iMust >= 0 ? String(row[iMust] || '').trim().toUpperCase() : '';
+              const mustChange = mustRaw === 'TRUE' ? true : mustRaw === 'FALSE' ? false : null;
+              sheetCredMap.set(empKey, { hash, salt, pwdAt, mustChange });
+            }
           }
         }
+        for (const u of incomingDb.users) {
+          const empKey = u.empId.toUpperCase();
+          const sc = sheetCredMap.get(empKey);
+          if (sc) {
+            const missingLocal = !u.passwordHash || !u.salt;
+            const sheetIsNewer =
+              Boolean(sc.pwdAt) && isRemoteStrictlyNewer(sc.pwdAt, u.passwordUpdatedAt || '');
+            if (missingLocal || sheetIsNewer) {
+              u.passwordHash = sc.hash;
+              u.salt = sc.salt;
+              if (sc.pwdAt) u.passwordUpdatedAt = sc.pwdAt;
+              if (sc.mustChange !== null) u.mustChangePwd = sc.mustChange;
+            }
+          }
+          if (u.role !== 'SUPER_ADMIN') {
+            const sheetStatus = sheetStatusMap.get(empKey);
+            if (sheetStatus) {
+              u.status = sheetStatus;
+            }
+          }
+        }
+      }
+    }
+
+    // Normalize all incoming statuses and ensure INACTIVE users never carry elevated privileges
+    for (const u of incomingDb.users) {
+      u.status =
+        u.role === 'SUPER_ADMIN'
+          ? 'ACTIVE'
+          : String(u.status || '').trim().toUpperCase() === 'INACTIVE'
+            ? 'INACTIVE'
+            : 'ACTIVE';
+      if (u.status === 'INACTIVE') {
+        u.canFinalApprove = false;
+        u.canUploadSupportRoster = false;
+        u.canApproveLeavePlan = false;
+        u.canModifyApprovedLeave = false;
+        u.canEditApprovedRoster = false;
       }
     }
 
@@ -854,6 +944,11 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
         return;
       }
       replaceLoadedDb(incomingDb);
+      for (const u of incomingDb.users) {
+        if (u.status === 'INACTIVE') {
+          destroySessionsForUser(u.empId);
+        }
+      }
       lastKnownSheetUpdatedAt = remoteUpdatedAt || nowIso;
       initialHydrationSucceeded = true;
       lastSyncedMutationSeq = localMutationSeq;

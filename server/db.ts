@@ -332,11 +332,38 @@ export function loadProductionDb(options?: { skipSheetSync?: boolean }): Databas
         migrated = true;
       }
 
-      // Backfill separate designation & permission flags on any existing user records
+      // Backfill separate designation, normalized status & permission flags on any existing user records
       for (const u of parsed.users) {
+        const normalizedStatus: 'ACTIVE' | 'INACTIVE' =
+          u.role === 'SUPER_ADMIN'
+            ? 'ACTIVE'
+            : String(u.status || '').trim().toUpperCase() === 'INACTIVE'
+              ? 'INACTIVE'
+              : 'ACTIVE';
+        if (u.status !== normalizedStatus) {
+          u.status = normalizedStatus;
+          migrated = true;
+        }
         if (!u.designation || !String(u.designation).trim()) {
           u.designation = getDefaultDesignationForRole(u.role);
           migrated = true;
+        }
+        if (u.status === 'INACTIVE') {
+          if (
+            u.canFinalApprove ||
+            u.canUploadSupportRoster ||
+            u.canApproveLeavePlan ||
+            u.canModifyApprovedLeave ||
+            u.canEditApprovedRoster
+          ) {
+            u.canFinalApprove = false;
+            u.canUploadSupportRoster = false;
+            u.canApproveLeavePlan = false;
+            u.canModifyApprovedLeave = false;
+            u.canEditApprovedRoster = false;
+            migrated = true;
+          }
+          continue;
         }
         if (typeof u.canFinalApprove !== 'boolean') {
           u.canFinalApprove = u.role === 'SUPER_ADMIN';
@@ -535,17 +562,24 @@ export function getAttendanceCodesCached(): AttendanceCodeRecord[] {
 
 export function toPublicUser(u: UserRecord): PublicUser {
   const { passwordHash: _ph, salt: _s, ...pub } = u;
-  const isViewOnly = pub.role === 'OTHERS';
+  const normalizedStatus: 'ACTIVE' | 'INACTIVE' =
+    pub.role === 'SUPER_ADMIN'
+      ? 'ACTIVE'
+      : String(pub.status || '').trim().toUpperCase() === 'INACTIVE'
+        ? 'INACTIVE'
+        : 'ACTIVE';
+  const disablePrivileges = pub.role === 'OTHERS' || normalizedStatus !== 'ACTIVE';
   return {
     ...pub,
+    status: normalizedStatus,
     designation: pub.designation || getDefaultDesignationForRole(pub.role),
-    canFinalApprove: isViewOnly ? false : Boolean(pub.canFinalApprove),
-    canUploadSupportRoster: isViewOnly ? false : Boolean(pub.canUploadSupportRoster),
-    canApproveLeavePlan: isViewOnly ? false : Boolean(pub.canApproveLeavePlan),
-    canModifyApprovedLeave: isViewOnly
+    canFinalApprove: disablePrivileges ? false : Boolean(pub.canFinalApprove),
+    canUploadSupportRoster: disablePrivileges ? false : Boolean(pub.canUploadSupportRoster),
+    canApproveLeavePlan: disablePrivileges ? false : Boolean(pub.canApproveLeavePlan),
+    canModifyApprovedLeave: disablePrivileges
       ? false
       : Boolean(pub.canModifyApprovedLeave) || pub.role === 'SUPER_ADMIN',
-    canEditApprovedRoster: isViewOnly
+    canEditApprovedRoster: disablePrivileges
       ? false
       : Boolean(pub.canEditApprovedRoster) || pub.role === 'SUPER_ADMIN',
   };

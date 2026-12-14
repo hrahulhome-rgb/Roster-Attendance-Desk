@@ -31,6 +31,7 @@ import {
   getAuthToken,
   roleLabel,
   setAuthToken,
+  setSessionRevokedHandler,
 } from './api';
 import { AppsScriptKitView } from './components/AppsScriptKitView';
 import { AttendanceView } from './components/AttendanceView';
@@ -274,6 +275,36 @@ export default function App() {
 
   const signedInEmpId = user?.empId || '';
   const signedInRole = user?.role || '';
+  const signedInEmpIdRef = useRef<string>('');
+  signedInEmpIdRef.current = signedInEmpId;
+
+  useEffect(() => {
+    setSessionRevokedHandler((reason) => {
+      if (!signedInEmpIdRef.current) return;
+      signedInEmpIdRef.current = '';
+      try {
+        window.sessionStorage.removeItem('vgs_active_tab');
+      } catch {
+        // Ignore storage restrictions
+      }
+      realSuperAdminTokenRef.current = null;
+      realSuperAdminUserRef.current = null;
+      setDemoMode(false);
+      setDemoAccounts([]);
+      setAuthToken(null);
+      setUser(null);
+      setMustChangePwd(false);
+      setDashboard(null);
+      setAlerts({ pendingPopups: [], notifications: [], unreadCount: 0 });
+      setNotifOpen(false);
+      setShowPwdModal(false);
+      setShowProfileModal(false);
+      setMobileMenuOpen(false);
+      notify(reason || 'Your session has ended. Please sign in again.', true);
+      loadAuthStatus(false);
+    });
+    return () => setSessionRevokedHandler(null);
+  }, [loadAuthStatus, notify]);
 
   useEffect(() => {
     if (signedInEmpId && !mustChangePwd) {

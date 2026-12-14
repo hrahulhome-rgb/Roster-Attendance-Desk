@@ -2,6 +2,8 @@ import JSZip from 'jszip';
 
 // Keep the Bearer session token strictly in JavaScript memory (never localStorage or sessionStorage)
 let authToken: string | null = null;
+type SessionRevokedHandler = (reason: string, code?: string) => void;
+let sessionRevokedHandler: SessionRevokedHandler | null = null;
 
 export function setAuthToken(token: string | null): void {
   authToken = token;
@@ -11,6 +13,10 @@ export function getAuthToken(): string | null {
   return authToken;
 }
 
+export function setSessionRevokedHandler(handler: SessionRevokedHandler | null): void {
+  sessionRevokedHandler = handler;
+}
+
 export interface ApiError extends Error {
   status?: number;
   conflict?: boolean;
@@ -18,6 +24,13 @@ export interface ApiError extends Error {
   code?: string;
   approvedLeaveMismatches?: unknown[];
 }
+
+const PUBLIC_AUTH_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/bootstrap',
+  '/api/auth/status',
+  '/api/auth/logout',
+]);
 
 export async function apiRequest<T>(
   path: string,
@@ -51,6 +64,16 @@ export async function apiRequest<T>(
     err.conflicts = payload.conflicts;
     err.code = payload.code;
     err.approvedLeaveMismatches = payload.approvedLeaveMismatches;
+
+    const cleanPath = path.split('?')[0];
+    if (
+      sessionRevokedHandler &&
+      !PUBLIC_AUTH_PATHS.has(cleanPath) &&
+      (payload.code === 'ACCOUNT_INACTIVE' || (res.status === 401 && cleanPath !== '/api/auth/me'))
+    ) {
+      sessionRevokedHandler(err.message, payload.code || 'SESSION_EXPIRED');
+    }
+
     throw err;
   }
 

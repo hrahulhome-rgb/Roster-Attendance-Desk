@@ -7,6 +7,7 @@ import {
   clearTableCache,
   isInDemoContext,
   loadDb,
+  loadDemoDb,
   loadProductionDb,
   nowIso,
   saveDb,
@@ -118,7 +119,7 @@ function signSessionToken(payload: SessionPayload): string {
   return `${encoded}.${sig}`;
 }
 
-function verifySessionToken(token: string): SessionPayload | null {
+function decodeSignedSessionPayload(token: string): SessionPayload | null {
   const parts = String(token || '').split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
@@ -140,17 +141,23 @@ function verifySessionToken(token: string): SessionPayload | null {
     if (!parsed || typeof parsed.empId !== 'string' || typeof parsed.exp !== 'number') {
       return null;
     }
-    if (parsed.exp < Date.now()) return null;
-    if (parsed.jti && revokedJtis.has(parsed.jti)) return null;
-    const revokeKey = parsed.isDemo
-      ? `DEMO:${parsed.empId.toUpperCase()}`
-      : parsed.empId.toUpperCase();
-    const revokedBefore = userRevokedBefore.get(revokeKey);
-    if (revokedBefore && (parsed.iat || 0) < revokedBefore) return null;
     return parsed;
   } catch {
     return null;
   }
+}
+
+function verifySessionToken(token: string): SessionPayload | null {
+  const parsed = decodeSignedSessionPayload(token);
+  if (!parsed) return null;
+  if (parsed.exp < Date.now()) return null;
+  if (parsed.jti && revokedJtis.has(parsed.jti)) return null;
+  const revokeKey = parsed.isDemo
+    ? `DEMO:${parsed.empId.toUpperCase()}`
+    : parsed.empId.toUpperCase();
+  const revokedBefore = userRevokedBefore.get(revokeKey);
+  if (revokedBefore && (parsed.iat || 0) < revokedBefore) return null;
+  return parsed;
 }
 
 export function hashPassword(password: string, existingSalt?: string): { hash: string; salt: string } {
@@ -192,7 +199,24 @@ export function needsFirstRunSetup(): boolean {
   return !db.initialized || !sa || !sa.passwordHash;
 }
 
+export function isUserActive(user: Pick<UserRecord, 'status'> | null | undefined): boolean {
+  return user != null && String(user.status || '').trim().toUpperCase() === 'ACTIVE';
+}
+
+export class InactiveAccountError extends Error {
+  readonly code = 'ACCOUNT_INACTIVE';
+  constructor(
+    message = 'Login is automatically disabled because your account status is Inactive. Contact your Super Admin.',
+  ) {
+    super(message);
+    this.name = 'InactiveAccountError';
+  }
+}
+
 export function createSession(user: UserRecord): { token: string; expiresAt: number } {
+  if (!isUserActive(user)) {
+    throw new InactiveAccountError();
+  }
   const now = Date.now();
   const expiresAt = now + SESSION_TTL_MS;
   const token = signSessionToken({
@@ -350,7 +374,7 @@ function verifyOriginSuperAdminInProduction(originEmpId: string | undefined, tok
   if (revokedBefore && (tokenIat || 0) < revokedBefore) return null;
   const prodDb = loadProductionDb();
   const origin = prodDb.users.find((u) => u.empId.toUpperCase() === key);
-  if (!origin || origin.status !== 'ACTIVE' || origin.role !== 'SUPER_ADMIN') {
+  if (!origin || !isUserActive(origin) || origin.role !== 'SUPER_ADMIN') {
     return null;
   }
   return origin;
@@ -418,6 +442,25 @@ export function requireAuth(
 
   const sess = verifySessionToken(token);
   if (!sess) {
+    const signedPayload = decodeSignedSessionPayload(token);
+    if (!signedPayload?.isDemo && parseCookie(req, SESSION_COOKIE_NAME)) {
+      clearSessionCookie(req, res);
+    }
+    if (signedPayload && signedPayload.exp >= Date.now()) {
+      const targetDb = signedPayload.isDemo ? loadDemoDb() : loadDb();
+      const targetUser = targetDb.users.find(
+        (u) => u.empId.toUpperCase() === signedPayload.empId.toUpperCase(),
+      );
+      if (targetUser && !isUserActive(targetUser)) {
+        res.status(403).json({
+          ok: false,
+          code: 'ACCOUNT_INACTIVE',
+          error:
+            'Your account status is Inactive and login has been automatically disabled. Contact your Super Admin.',
+        });
+        return null;
+      }
+    }
     res.status(401).json({ ok: false, error: 'Session expired. Please sign in again.' });
     return null;
   }
@@ -443,9 +486,18 @@ export function requireAuth(
 
   const db = loadDb();
   const user = db.users.find((u) => u.empId.toUpperCase() === sess.empId.toUpperCase());
-  if (!user || user.status !== 'ACTIVE') {
+  if (!user || !isUserActive(user)) {
     if (sess.jti) revokedJtis.add(sess.jti);
-    res.status(403).json({ ok: false, error: 'Account is deactivated or no longer exists.' });
+    if (!sess.isDemo) {
+      clearSessionCookie(req, res);
+    }
+    res.status(403).json({
+      ok: false,
+      code: 'ACCOUNT_INACTIVE',
+      error: !user
+        ? 'Account no longer exists. Please contact your Super Admin.'
+        : 'Your account status is Inactive and login has been automatically disabled. Contact your Super Admin.',
+    });
     return null;
   }
 
@@ -574,8 +626,20 @@ export async function loginWithPassword(
     if (!user) {
       throw new Error('Invalid ID or password.');
     }
-    if (user.status !== 'ACTIVE') {
-      throw new Error('This account has been deactivated. Contact your Super Admin.');
+    if (!isUserActive(user)) {
+      appendAudit(
+        db,
+        user.empId,
+        user.role,
+        'LOGIN_BLOCKED_INACTIVE',
+        'User',
+        user.empId,
+        'Automatically blocked login attempt because employee status is INACTIVE',
+      );
+      saveDb(db);
+      throw new InactiveAccountError(
+        'Login is disabled because your account status is Inactive. Contact your Super Admin.',
+      );
     }
 
     // Check 15-minute lockout
@@ -645,6 +709,11 @@ export async function changeOwnPassword(
     const db = loadDb();
     const user = db.users.find((u) => u.empId.toUpperCase() === empId.toUpperCase());
     if (!user) throw new Error('User not found.');
+    if (!isUserActive(user)) {
+      throw new InactiveAccountError(
+        'Your account status is Inactive and password changes are disabled. Contact your Super Admin.',
+      );
+    }
     if (String(newPassword || '').length < 8) {
       throw new Error('New password must be at least 8 characters.');
     }

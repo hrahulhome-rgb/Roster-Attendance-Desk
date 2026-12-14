@@ -8,8 +8,8 @@
   "lockedBy": "Super Admin (Hardcoded via Web App URL)",
   "lockedAt": "2026-12-04T17:03:00.443Z",
   "lastPushAt": "2026-12-04T18:04:49.421Z",
-  "lastPullAt": "2026-12-14T17:31:40.731Z",
-  "lastKnownSheetUpdatedAt": "2026-12-14T17:08:05.283Z",
+  "lastPullAt": "2026-12-14T19:01:29.208Z",
+  "lastKnownSheetUpdatedAt": "2026-12-14T18:10:12.789Z",
   "lastStatus": "SYNCED",
   "lastError": "",
   "tabCounts": {
@@ -18,12 +18,12 @@
     "RosterShifts": 476,
     "Requests": 0,
     "LeavePlans": 0,
-    "Attendance": 76,
+    "Attendance": 90,
     "ShiftCodes": 9,
     "AttendanceCodes": 8,
     "Settings": 8,
-    "AuditLog": 156,
-    "UserAlerts": 13,
-    "Notifications": 13
+    "AuditLog": 170,
+    "UserAlerts": 15,
+    "Notifications": 15
   }
 }

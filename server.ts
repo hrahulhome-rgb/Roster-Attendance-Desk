@@ -16,7 +16,9 @@ import {
   generateTempPassword,
   getEnvAdminPassword,
   hashPassword,
+  InactiveAccountError,
   inspectBearerSession,
+  isUserActive,
   loginWithPassword,
   needsFirstRunSetup,
   requireAuth,
@@ -1088,6 +1090,11 @@ app.post('/api/auth/login', async (req, res) => {
     setSessionCookie(req, res, result.token);
     res.json({ ok: true, data: result });
   } catch (err) {
+    clearSessionCookie(req, res);
+    if (err instanceof InactiveAccountError) {
+      res.status(403).json({ ok: false, code: 'ACCOUNT_INACTIVE', error: err.message });
+      return;
+    }
     res.status(401).json({ ok: false, error: err instanceof Error ? err.message : 'Login failed.' });
   }
 });
@@ -3999,7 +4006,11 @@ app.patch('/api/users/:empId', async (req, res) => {
       if (!target) throw new Error(`User ${targetId} not found.`);
 
       const nextRole = role ? normalizeRoleText(role) : target.role;
-      const nextStatus = status ? (String(status).toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') : target.status;
+      const nextStatus = status
+        ? String(status).trim().toUpperCase() === 'INACTIVE'
+          ? 'INACTIVE'
+          : 'ACTIVE'
+        : target.status;
 
       if (target.role === 'SUPER_ADMIN' && (nextRole !== 'SUPER_ADMIN' || nextStatus !== 'ACTIVE')) {
         throw new Error('Cannot deactivate or demote the sole SUPER_ADMIN. Transfer the Super Admin role first.');
@@ -5362,6 +5373,11 @@ app.post('/api/users/:empId/reset-password', async (req, res) => {
       const db = loadDb();
       const target = db.users.find((u) => u.empId.toUpperCase() === targetId);
       if (!target) throw new Error('User not found.');
+      if (!isUserActive(target)) {
+        throw new Error(
+          'Cannot reset password for an INACTIVE employee because login is automatically disabled. Reactivate the user first.',
+        );
+      }
 
       const tempPassword = generateTempPassword();
       const { hash, salt } = hashPassword(tempPassword);
@@ -5423,6 +5439,7 @@ app.post('/api/users/import', async (req, res) => {
     const iTl = headers.findIndex((h) =>
       ['tlid', 'tl', 'teamlead', 'reportingmanager', 'reportingmanagerid', 'managerid', 'reportsto'].includes(h),
     );
+    const iStatus = headers.findIndex((h) => h === 'status');
 
     if (iId === -1 || iName === -1) {
       res.status(400).json({ ok: false, error: 'Upload requires EmpID and Name columns.' });
@@ -5456,6 +5473,9 @@ app.post('/api/users/import', async (req, res) => {
 
         const designation =
           (iDesig >= 0 ? String(line[iDesig] || '').trim() : '') || getDefaultDesignationForRole(role);
+        const rawStatus = iStatus >= 0 ? String(line[iStatus] || '').trim().toUpperCase() : '';
+        const status: 'ACTIVE' | 'INACTIVE' = rawStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        const isActiveStatus = status === 'ACTIVE';
         const tempPassword = DEFAULT_NEW_USER_PASSWORD;
         const { hash, salt } = hashPassword(tempPassword);
         db.users.push({
@@ -5466,12 +5486,12 @@ app.post('/api/users/import', async (req, res) => {
           designation,
           team: iTeam >= 0 ? String(line[iTeam] || '').trim() : '',
           tlId: iTl >= 0 ? String(line[iTl] || '').trim().toUpperCase() : '',
-          status: 'ACTIVE',
+          status,
           canFinalApprove: false,
-          canUploadSupportRoster: role === 'MANAGER',
-          canApproveLeavePlan: role === 'MANAGER',
+          canUploadSupportRoster: isActiveStatus && role === 'MANAGER',
+          canApproveLeavePlan: isActiveStatus && role === 'MANAGER',
           canModifyApprovedLeave: false,
-          canEditApprovedRoster: role === 'MANAGER',
+          canEditApprovedRoster: isActiveStatus && role === 'MANAGER',
           passwordHash: hash,
           salt,
           mustChangePwd: true,
@@ -5656,7 +5676,8 @@ app.post('/api/users/bulk-modify', async (req, res) => {
             rawTl && !['NONE', '-', 'N/A', 'NA'].includes(rawTl.toUpperCase())
               ? rawTl.toUpperCase()
               : '';
-          const status = rawStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+          const status: 'ACTIVE' | 'INACTIVE' = rawStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+          const isActiveStatus = status === 'ACTIVE';
 
           const { hash, salt } = hashPassword(DEFAULT_NEW_USER_PASSWORD);
           const newRec: UserRecord = {
@@ -5669,10 +5690,10 @@ app.post('/api/users/bulk-modify', async (req, res) => {
             tlId: normalizedTl,
             status,
             canFinalApprove: false,
-            canUploadSupportRoster: role === 'MANAGER',
-            canApproveLeavePlan: role === 'MANAGER',
+            canUploadSupportRoster: isActiveStatus && role === 'MANAGER',
+            canApproveLeavePlan: isActiveStatus && role === 'MANAGER',
             canModifyApprovedLeave: false,
-            canEditApprovedRoster: role === 'MANAGER',
+            canEditApprovedRoster: isActiveStatus && role === 'MANAGER',
             passwordHash: hash,
             salt,
             mustChangePwd: true,
