@@ -201,8 +201,12 @@ export default function App() {
   const signedInRole = user?.role || '';
 
   useEffect(() => {
-    if (signedInEmpId && !mustChangePwd && signedInRole !== 'OTHERS') {
-      loadDashboard(true);
+    if (signedInEmpId && !mustChangePwd) {
+      if (signedInRole !== 'OTHERS') {
+        loadDashboard(true);
+      } else {
+        loadAlerts(true);
+      }
       const timer = setInterval(() => {
         loadAlerts(true);
       }, 25000);
@@ -1558,11 +1562,11 @@ export default function App() {
                     <Clock className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <div className="font-bold text-slate-900">
-                        Roster Closed by WFM — In Review for Final Closure
+                        Tentative Roster Closed by WFM — Final Approval Stage
                       </div>
                       <div className="text-slate-700">
-                        This roster has been closed by WFM and is currently in review with the Manager for final
-                        closure. Change requests are locked.
+                        The tentative roster has been closed by WFM and is now in the final approval stage. Change
+                        requests are locked.
                       </div>
                     </div>
                   </div>
@@ -1611,7 +1615,7 @@ export default function App() {
                   )
                 )}
 
-                {user.role === 'AGENT' && (
+                {user.role === 'AGENT' && activePopup.event !== 'ROSTER_REVIEW_CLOSED' && (
                   <div className="p-3.5 rounded-xl bg-slate-100/90 border border-slate-200 text-xs text-slate-700">
                     Please review your assigned shifts carefully. If you have any concern, reach out to your designated{' '}
                     <strong className="text-slate-900">Team Leader</strong> or{' '}
@@ -1628,14 +1632,16 @@ export default function App() {
                   >
                     Acknowledge
                   </button>
-                  <button
-                    type="button"
-                    disabled={ackBusy}
-                    onClick={() => handleAcknowledgePopup(activePopup, true)}
-                    className="btn-3d-primary min-h-[42px] px-4 py-2 text-xs font-semibold rounded-xl"
-                  >
-                    {user.role === 'AGENT' ? 'Review My Roster' : 'Review Roster Grid'}
-                  </button>
+                  {user.role !== 'OTHERS' && (
+                    <button
+                      type="button"
+                      disabled={ackBusy}
+                      onClick={() => handleAcknowledgePopup(activePopup, true)}
+                      className="btn-3d-primary min-h-[42px] px-4 py-2 text-xs font-semibold rounded-xl"
+                    >
+                      {user.role === 'AGENT' ? 'Review My Roster' : 'Review Roster Grid'}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

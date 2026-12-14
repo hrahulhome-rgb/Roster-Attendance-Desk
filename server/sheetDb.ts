@@ -23,6 +23,7 @@ interface BridgeResponse {
   hasSnapshot?: boolean;
   tabCounts?: Record<string, number>;
   db?: DatabaseSchema;
+  usersSheetRows?: string[][];
 }
 
 const IS_SERVERLESS_RUNTIME = Boolean(
@@ -32,7 +33,7 @@ const REQUEST_TIMEOUT_MS = IS_SERVERLESS_RUNTIME ? 20000 : 55000;
 const DEFAULT_BRIDGE_RETRIES = IS_SERVERLESS_RUNTIME ? 2 : 3;
 const AUTO_SYNC_DEBOUNCE_MS = 1800;
 const AUTO_PULL_INTERVAL_MS = AUTO_PULL_INTERVAL_SEC * 1000;
-const PRE_MUTATION_REFRESH_MS = 8000;
+const PRE_MUTATION_REFRESH_MS = 4000;
 const FAILED_PUSH_RETRY_MS = 10000;
 
 let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -150,9 +151,10 @@ function str(v: unknown): string {
 }
 
 /**
- * Converts the in-memory DatabaseSchema into 12 clean human-readable 2D matrices
- * for Google Sheets tabs (redacting passwordHash and salt from the readable Users tab
- * while preserving them inside the hidden _SystemSnapshot tab for auth continuity).
+ * Converts the in-memory DatabaseSchema into 12 clean 2D matrices for Google Sheets tabs.
+ * Stores salted scrypt PasswordHash + PasswordSalt directly inside the Users tab
+ * (never plaintext passwords) alongside _SystemSnapshot so user login credentials
+ * persist reliably across republishes and sync cycles.
  */
 export function buildSheetTables(db: DatabaseSchema): Record<string, string[][]> {
   const usersRows: string[][] = [
@@ -169,6 +171,9 @@ export function buildSheetTables(db: DatabaseSchema): Record<string, string[][]>
       'CanUploadSupportRoster',
       'CanApproveLeavePlan',
       'CanModifyApprovedLeave',
+      'PasswordHash',
+      'PasswordSalt',
+      'PasswordUpdatedAt',
       'MustChangePwd',
       'CreatedAt',
       'UpdatedAt',
@@ -186,6 +191,9 @@ export function buildSheetTables(db: DatabaseSchema): Record<string, string[][]>
       u.canUploadSupportRoster ? 'TRUE' : 'FALSE',
       u.canApproveLeavePlan ? 'TRUE' : 'FALSE',
       u.canModifyApprovedLeave || u.role === 'SUPER_ADMIN' ? 'TRUE' : 'FALSE',
+      str(u.passwordHash),
+      str(u.salt),
+      str(u.passwordUpdatedAt),
       u.mustChangePwd ? 'TRUE' : 'FALSE',
       str(u.createdAt),
       str(u.updatedAt),
@@ -796,12 +804,54 @@ export async function pullDbFromGoogleSheet(options?: { onlyIfNewer?: boolean })
       }
     }
 
+    // Reconcile salted credential hashes from the Users tab if returned by the bridge,
+    // ensuring credentials persisted in Users are always honored and never regress to defaults.
+    const incomingDb = res.db as DatabaseSchema;
+    if (Array.isArray(res.usersSheetRows) && res.usersSheetRows.length >= 2) {
+      const hdr = res.usersSheetRows[0].map((h) => String(h || '').trim().toLowerCase());
+      const iEmp = hdr.indexOf('empid');
+      const iHash = hdr.indexOf('passwordhash');
+      const iSalt = hdr.indexOf('passwordsalt');
+      const iPwdAt = hdr.indexOf('passwordupdatedat');
+      const iMust = hdr.indexOf('mustchangepwd');
+      if (iEmp >= 0 && iHash >= 0 && iSalt >= 0) {
+        const sheetCredMap = new Map<
+          string,
+          { hash: string; salt: string; pwdAt: string; mustChange: boolean | null }
+        >();
+        for (let r = 1; r < res.usersSheetRows.length; r++) {
+          const row = res.usersSheetRows[r] || [];
+          const empKey = String(row[iEmp] || '').trim().toUpperCase();
+          const hash = String(row[iHash] || '').trim();
+          const salt = String(row[iSalt] || '').trim();
+          if (!empKey || !hash || !salt) continue;
+          const pwdAt = iPwdAt >= 0 ? String(row[iPwdAt] || '').trim() : '';
+          const mustRaw = iMust >= 0 ? String(row[iMust] || '').trim().toUpperCase() : '';
+          const mustChange = mustRaw === 'TRUE' ? true : mustRaw === 'FALSE' ? false : null;
+          sheetCredMap.set(empKey, { hash, salt, pwdAt, mustChange });
+        }
+        for (const u of incomingDb.users) {
+          const sc = sheetCredMap.get(u.empId.toUpperCase());
+          if (!sc) continue;
+          const missingLocal = !u.passwordHash || !u.salt;
+          const sheetIsNewer =
+            Boolean(sc.pwdAt) && isRemoteStrictlyNewer(sc.pwdAt, u.passwordUpdatedAt || '');
+          if (missingLocal || sheetIsNewer) {
+            u.passwordHash = sc.hash;
+            u.salt = sc.salt;
+            if (sc.pwdAt) u.passwordUpdatedAt = sc.pwdAt;
+            if (sc.mustChange !== null) u.mustChangePwd = sc.mustChange;
+          }
+        }
+      }
+    }
+
     let applied = false;
     await withLock(() => {
       if (onlyIfNewer && (localMutationSeq !== seqBeforePull || hasPendingLocalPush())) {
         return;
       }
-      replaceLoadedDb(res.db as DatabaseSchema);
+      replaceLoadedDb(incomingDb);
       lastKnownSheetUpdatedAt = remoteUpdatedAt || nowIso;
       initialHydrationSucceeded = true;
       lastSyncedMutationSeq = localMutationSeq;
@@ -945,7 +995,7 @@ export async function refreshCloudBeforeRead(): Promise<void> {
  * Ensures any mutating request operates on hydrated, up-to-date cloud state.
  * Refuses mutations if configured cloud DB has never hydrated (preventing stale container overwrites).
  */
-export async function refreshCloudBeforeMutation(): Promise<void> {
+export async function refreshCloudBeforeMutation(options?: { force?: boolean }): Promise<void> {
   const cfg = getEffectiveSheetDbConfig();
   if (!cfg.configured) return;
 
@@ -960,11 +1010,8 @@ export async function refreshCloudBeforeMutation(): Promise<void> {
   }
 
   const now = Date.now();
-  if (
-    now - lastCloudTouchMs >= PRE_MUTATION_REFRESH_MS &&
-    !hasUnsyncedLocalChanges() &&
-    !pullInFlight
-  ) {
+  const shouldRefresh = Boolean(options?.force) || now - lastCloudTouchMs >= PRE_MUTATION_REFRESH_MS;
+  if (shouldRefresh && !hasUnsyncedLocalChanges() && !pullInFlight) {
     try {
       await pullDbFromGoogleSheet({ onlyIfNewer: true });
     } catch (err) {

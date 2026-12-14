@@ -277,11 +277,16 @@ export interface GasKitData {
   limitsGuide: Array<{ limit: string; threshold: string; mitigation: string }>;
 }
 
+export type StaffCategory = 'CDO' | 'OPS_SUPPORT';
+export type StaffCategoryFilter = 'ALL' | StaffCategory;
+
 export interface AttendanceDayRow {
   empId: string;
   name: string;
   email: string;
   role: Role;
+  staffCategory: StaffCategory;
+  staffCategoryLabel: string;
   designation?: string;
   team: string;
   tlId: string;
@@ -344,6 +349,8 @@ export interface ShrinkageReportResponse {
   endDate: string;
   today: string;
   timezone: string;
+  staffCategory: StaffCategory;
+  staffCategoryLabel: string;
   daysCount: number;
   teams: string[];
   shifts: Array<{ code: string; label: string; category: ShiftCategory | 'UNROSTERED' }>;
@@ -360,6 +367,12 @@ export interface AttendanceDayResponse {
   rosterStatus: RosterStatus | '';
   canMarkAny: boolean;
   canExport: boolean;
+  staffCategoryFilter: StaffCategoryFilter;
+  categoryCounts: {
+    all: number;
+    cdo: number;
+    opsSupport: number;
+  };
   teams: string[];
   tls?: Array<{ empId: string; name: string; team: string }>;
   shifts: Array<{ code: string; label: string; category: ShiftCategory | 'UNROSTERED'; count: number }>;

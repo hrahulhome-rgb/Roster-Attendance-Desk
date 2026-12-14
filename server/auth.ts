@@ -423,6 +423,7 @@ export async function bootstrapSuperAdmin(params: {
     const { hash, salt } = hashPassword(pwd);
     sa.passwordHash = hash;
     sa.salt = salt;
+    sa.passwordUpdatedAt = now;
     sa.mustChangePwd = false;
     sa.failedAttempts = 0;
     sa.lockedUntil = '';
@@ -436,6 +437,7 @@ export async function bootstrapSuperAdmin(params: {
         const h = hashPassword(pwd);
         u.passwordHash = h.hash;
         u.salt = h.salt;
+        u.passwordUpdatedAt = now;
         u.mustChangePwd = false;
         u.failedAttempts = 0;
         u.lockedUntil = '';
@@ -581,12 +583,14 @@ export async function changeOwnPassword(
     }
 
     const { hash, salt } = hashPassword(newPassword);
+    const now = nowIso();
     user.passwordHash = hash;
     user.salt = salt;
+    user.passwordUpdatedAt = now;
     user.mustChangePwd = false;
     user.failedAttempts = 0;
     user.lockedUntil = '';
-    user.updatedAt = nowIso();
+    user.updatedAt = now;
     appendAudit(db, user.empId, user.role, 'CHANGE_PASSWORD', 'User', user.empId, 'Updated password');
     saveDb(db);
     clearTableCache('users');

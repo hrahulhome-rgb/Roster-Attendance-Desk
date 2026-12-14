@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   CalendarCheck2,
@@ -10,12 +10,16 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Headphones,
   Info,
   Layers,
   List,
+  Loader2,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -34,6 +38,9 @@ import type {
   PublicUser,
   ShiftCategory,
   ShiftShrinkageRow,
+  ShrinkageMetrics,
+  StaffCategory,
+  StaffCategoryFilter,
 } from '../types';
 import { ShrinkagePanel } from './ShrinkagePanel';
 
@@ -173,16 +180,191 @@ interface ShiftGroup {
   shrinkage?: ShiftShrinkageRow;
 }
 
+interface PendingMarkEntry {
+  empId: string;
+  status: AttendanceStatus;
+  checkIn: string;
+  checkOut: string;
+  note: string;
+}
+
+function resolveClientCategory(
+  status: AttendanceStatus | 'UNMARKED',
+  codeMap: Map<string, AttendanceCodeRecord>,
+): AttendanceCodeCategory | 'UNMARKED' {
+  if (status === 'UNMARKED') return 'UNMARKED';
+  const upper = String(status).toUpperCase();
+  const found = codeMap.get(upper);
+  if (found) return found.category;
+  if (upper === 'PRESENT' || upper === 'WFH') return 'PRESENT';
+  if (upper === 'LATE') return 'LATE';
+  if (upper === 'HALF_DAY') return 'HALF_DAY';
+  if (upper === 'ABSENT') return 'ABSENT';
+  if (upper === 'LEAVE') return 'LEAVE';
+  return 'OFF';
+}
+
+function isClientShrinkageEligible(
+  row: AttendanceDayRow,
+  codeMap: Map<string, AttendanceCodeRecord>,
+): boolean {
+  if (
+    row.rosterShiftCategory === 'WO' ||
+    row.rosterShiftCategory === 'COMP_OFF' ||
+    row.rosterShiftCategory === 'LEAVE'
+  ) {
+    return false;
+  }
+  if (row.rosterShiftCategory === 'WORK') return true;
+  if (row.status === 'UNMARKED') return false;
+  return resolveClientCategory(row.status, codeMap) !== 'OFF';
+}
+
+function computeClientShrinkageMetrics(
+  rows: AttendanceDayRow[],
+  codeMap: Map<string, AttendanceCodeRecord>,
+): ShrinkageMetrics {
+  const scheduled = rows.length;
+  let present = 0;
+  let wfh = 0;
+  let late = 0;
+  let halfDay = 0;
+  let absent = 0;
+  let leave = 0;
+  let adHocOff = 0;
+  let unmarked = 0;
+
+  for (const r of rows) {
+    const upper = String(r.status).toUpperCase();
+    const cat = resolveClientCategory(r.status, codeMap);
+    if (cat === 'UNMARKED') unmarked++;
+    else if (upper === 'WFH') wfh++;
+    else if (cat === 'PRESENT') present++;
+    else if (cat === 'LATE') late++;
+    else if (cat === 'HALF_DAY') halfDay++;
+    else if (cat === 'ABSENT') absent++;
+    else if (cat === 'LEAVE') leave++;
+    else adHocOff++;
+  }
+
+  const marked = scheduled - unmarked;
+  const effectivePresent = Number((present + wfh + late + halfDay * 0.5).toFixed(2));
+  const unplannedShrinkageFte = Number((absent + halfDay * 0.5).toFixed(2));
+  const plannedShrinkageFte = Number((leave + adHocOff).toFixed(2));
+  const totalShrinkageFte = Number((unplannedShrinkageFte + plannedShrinkageFte).toFixed(2));
+
+  const pct = (num: number) => (scheduled > 0 ? Number(((num / scheduled) * 100).toFixed(1)) : 0);
+
+  return {
+    scheduled,
+    marked,
+    unmarked,
+    present,
+    wfh,
+    late,
+    halfDay,
+    absent,
+    leave,
+    adHocOff,
+    effectivePresent,
+    unplannedShrinkageFte,
+    plannedShrinkageFte,
+    totalShrinkageFte,
+    unplannedShrinkagePct: pct(unplannedShrinkageFte),
+    plannedShrinkagePct: pct(plannedShrinkageFte),
+    shrinkagePct: pct(totalShrinkageFte),
+    attainmentPct: pct(effectivePresent),
+  };
+}
+
+function recomputeAttendanceSnapshot(
+  prev: AttendanceDayResponse,
+  nextRows: AttendanceDayRow[],
+): AttendanceDayResponse {
+  const codeSource =
+    prev.attendanceCodes && prev.attendanceCodes.length > 0
+      ? prev.attendanceCodes
+      : DEFAULT_ATTENDANCE_CODES;
+  const attCodeMap = new Map(codeSource.map((c) => [c.code.toUpperCase(), c]));
+
+  const summary = {
+    total: nextRows.length,
+    marked: nextRows.filter((r) => r.status !== 'UNMARKED').length,
+    unmarked: nextRows.filter((r) => r.status === 'UNMARKED').length,
+    present: nextRows.filter(
+      (r) =>
+        resolveClientCategory(r.status, attCodeMap) === 'PRESENT' &&
+        r.status.toUpperCase() !== 'WFH',
+    ).length,
+    wfh: nextRows.filter((r) => r.status.toUpperCase() === 'WFH').length,
+    late: nextRows.filter((r) => resolveClientCategory(r.status, attCodeMap) === 'LATE').length,
+    halfDay: nextRows.filter((r) => resolveClientCategory(r.status, attCodeMap) === 'HALF_DAY')
+      .length,
+    absent: nextRows.filter((r) => resolveClientCategory(r.status, attCodeMap) === 'ABSENT')
+      .length,
+    leave: nextRows.filter((r) => resolveClientCategory(r.status, attCodeMap) === 'LEAVE').length,
+    wo: nextRows.filter(
+      (r) =>
+        resolveClientCategory(r.status, attCodeMap) === 'OFF' &&
+        r.status.toUpperCase() !== 'COMP_OFF',
+    ).length,
+    compOff: nextRows.filter((r) => r.status.toUpperCase() === 'COMP_OFF').length,
+  };
+
+  const workRows = nextRows.filter((r) => isClientShrinkageEligible(r, attCodeMap));
+  const dayShrinkage = computeClientShrinkageMetrics(workRows, attCodeMap);
+
+  const existingMetaMap = new Map(
+    (prev.shiftShrinkage || []).map((s) => [s.shiftCode.toUpperCase(), s]),
+  );
+  const byShiftMap = new Map<string, AttendanceDayRow[]>();
+  for (const r of workRows) {
+    const key = r.rosterShift ? r.rosterShift.toUpperCase() : 'UNROSTERED';
+    const list = byShiftMap.get(key);
+    if (list) list.push(r);
+    else byShiftMap.set(key, [r]);
+  }
+  const shiftShrinkage: ShiftShrinkageRow[] = Array.from(byShiftMap.entries())
+    .map(([key, grpRows]) => {
+      const prevMeta = existingMetaMap.get(key);
+      return {
+        shiftCode: prevMeta?.shiftCode || (key === 'UNROSTERED' ? 'UNROSTERED' : grpRows[0].rosterShift),
+        shiftLabel:
+          prevMeta?.shiftLabel || (key === 'UNROSTERED' ? 'Unrostered' : grpRows[0].rosterShiftLabel),
+        shiftCategory:
+          prevMeta?.shiftCategory || (key === 'UNROSTERED' ? 'UNROSTERED' : 'WORK'),
+        start: prevMeta?.start || '',
+        end: prevMeta?.end || '',
+        ...computeClientShrinkageMetrics(grpRows, attCodeMap),
+      };
+    })
+    .sort((a, b) => {
+      if (a.shiftCode === 'UNROSTERED') return 1;
+      if (b.shiftCode === 'UNROSTERED') return -1;
+      return (a.start || a.shiftCode).localeCompare(b.start || b.shiftCode);
+    });
+
+  return {
+    ...prev,
+    rows: nextRows,
+    summary,
+    dayShrinkage,
+    shiftShrinkage,
+  };
+}
+
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
   user,
   onNotify,
   onManageCodes,
 }) => {
+  const isSelfOnly = user.role === 'AGENT' || user.role === 'SUPPORT_STAFF';
   const isViewOnlyOthers = user.role === 'OTHERS';
   const [viewMode, setViewMode] = useState<AttendanceViewMode>(
-    user.role === 'AGENT' || user.role === 'SUPPORT_STAFF' || user.role === 'OTHERS'
-      ? 'ALL_STAFF'
-      : 'SHIFT_WISE',
+    isSelfOnly || isViewOnlyOthers ? 'ALL_STAFF' : 'SHIFT_WISE',
+  );
+  const [staffCategoryFilter, setStaffCategoryFilter] = useState<StaffCategoryFilter>(
+    isSelfOnly ? 'ALL' : 'CDO',
   );
   const [data, setData] = useState<AttendanceDayResponse | null>(null);
   const [selectedDate, setSelectedDate] = useState('');
@@ -193,6 +375,14 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState('');
+
+  // Fast optimistic auto-batching queue for instant quick-marking
+  const pendingMarksRef = useRef<Map<string, PendingMarkEntry>>(new Map());
+  const pendingDateRef = useRef<string>('');
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlightFlushRef = useRef<Promise<boolean> | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [flushingMarks, setFlushingMarks] = useState(false);
 
   // Shift-wise panel controls
   const [collapsedShifts, setCollapsedShifts] = useState<Record<string, boolean>>({});
@@ -272,7 +462,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   }, [statusOptions, statusOptionMap, bulkStatus]);
 
   const loadAttendance = useCallback(
-    async (dateOverride?: string, teamOverride?: string, shiftOverride?: string, tlOverride?: string) => {
+    async (
+      dateOverride?: string,
+      teamOverride?: string,
+      shiftOverride?: string,
+      tlOverride?: string,
+      categoryOverride?: StaffCategoryFilter,
+    ) => {
       setLoading(true);
       try {
         const qs = new URLSearchParams();
@@ -280,10 +476,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         const targetTeam = teamOverride !== undefined ? teamOverride : teamFilter;
         const targetShift = shiftOverride !== undefined ? shiftOverride : shiftFilter;
         const targetTl = tlOverride !== undefined ? tlOverride : tlFilter;
+        const targetCategory = categoryOverride !== undefined ? categoryOverride : staffCategoryFilter;
         if (targetDate) qs.set('date', targetDate);
         if (targetTeam) qs.set('team', targetTeam);
         if (targetShift) qs.set('shift', targetShift);
         if (targetTl) qs.set('tl', targetTl);
+        if (!isSelfOnly && targetCategory) qs.set('category', targetCategory);
 
         const res = await apiRequest<AttendanceDayResponse>(`/api/attendance?${qs.toString()}`);
         setData(res);
@@ -297,12 +495,93 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         setLoading(false);
       }
     },
-    [selectedDate, teamFilter, shiftFilter, tlFilter, onNotify],
+    [selectedDate, teamFilter, shiftFilter, tlFilter, staffCategoryFilter, isSelfOnly, onNotify],
   );
 
   useEffect(() => {
     loadAttendance();
-  }, [selectedDate, teamFilter, shiftFilter, tlFilter]);
+  }, [selectedDate, teamFilter, shiftFilter, tlFilter, staffCategoryFilter]);
+
+  const flushPendingMarks = useCallback(async (): Promise<boolean> => {
+    if (flushTimerRef.current) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+
+    if (inFlightFlushRef.current) {
+      await inFlightFlushRef.current;
+    }
+
+    if (pendingMarksRef.current.size === 0) {
+      setPendingCount(0);
+      return true;
+    }
+
+    const batchDate = pendingDateRef.current || selectedDate;
+    const entries = Array.from(pendingMarksRef.current.values());
+    pendingMarksRef.current.clear();
+    setPendingCount(0);
+    setFlushingMarks(true);
+
+    const task = (async () => {
+      try {
+        await apiRequest<{ updatedCount: number; markedAt?: string }>('/api/attendance/bulk-mark', {
+          method: 'POST',
+          body: {
+            date: batchDate,
+            entries,
+          },
+        });
+        return true;
+      } catch (err) {
+        onNotify(err instanceof Error ? err.message : 'Failed to save attendance updates.', true);
+        await loadAttendance(batchDate);
+        return false;
+      } finally {
+        setFlushingMarks(false);
+        inFlightFlushRef.current = null;
+        if (pendingMarksRef.current.size > 0) {
+          flushTimerRef.current = setTimeout(() => {
+            void flushPendingMarks();
+          }, 250);
+        }
+      }
+    })();
+
+    inFlightFlushRef.current = task;
+    return task;
+  }, [selectedDate, onNotify, loadAttendance]);
+
+  // Flush any queued marks if component unmounts or warn on browser refresh
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (pendingMarksRef.current.size > 0 || inFlightFlushRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      if (pendingMarksRef.current.size > 0) {
+        void flushPendingMarks();
+      }
+    };
+  }, [flushPendingMarks]);
+
+  const runAfterFlush = useCallback(
+    async (action: () => void | Promise<void>) => {
+      if (pendingMarksRef.current.size > 0 || inFlightFlushRef.current) {
+        await flushPendingMarks();
+      }
+      await action();
+    },
+    [flushPendingMarks],
+  );
 
   const filteredRows = useMemo(() => {
     if (!data) return [];
@@ -361,30 +640,50 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     [filteredRows],
   );
 
-  const handleQuickMark = async (row: AttendanceDayRow, status: AttendanceStatus) => {
+  const handleQuickMark = (row: AttendanceDayRow, status: AttendanceStatus) => {
     if (!data || !row.canMark) return;
-    setBusyKey(row.empId);
-    try {
-      const autoCheckIn = !row.checkIn && isCheckInEligible(status) ? getCurrentTimeHm() : row.checkIn;
+    const autoCheckIn = !row.checkIn && isCheckInEligible(status) ? getCurrentTimeHm() : row.checkIn;
+    const nowIsoStr = new Date().toISOString();
 
-      await apiRequest('/api/attendance/mark', {
-        method: 'POST',
-        body: {
-          date: data.date,
-          empId: row.empId,
-          status,
-          checkIn: autoCheckIn,
-          checkOut: row.checkOut,
-          note: row.note,
-        },
-      });
-      onNotify(`Marked ${row.name} (${row.empId}) as ${getStatusMeta(status).label}.`);
-      await loadAttendance(data.date, teamFilter, shiftFilter);
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Failed to mark attendance.', true);
-    } finally {
-      setBusyKey('');
+    // 1. Instant optimistic UI update (zero blocking wait!)
+    setData((prev) => {
+      if (!prev) return prev;
+      const nextRows = prev.rows.map((r) =>
+        r.empId.toUpperCase() === row.empId.toUpperCase()
+          ? {
+              ...r,
+              status,
+              checkIn: autoCheckIn,
+              markedBy: user.empId,
+              markedByName: user.name,
+              markedByRole: user.role,
+              markedAt: nowIsoStr,
+            }
+          : r,
+      );
+      return recomputeAttendanceSnapshot(prev, nextRows);
+    });
+
+    // 2. Coalesce rapid clicks into ONE single bulk-mark sync request after 650ms idle
+    if (pendingDateRef.current && pendingDateRef.current !== data.date && pendingMarksRef.current.size > 0) {
+      void flushPendingMarks();
     }
+    pendingDateRef.current = data.date;
+    pendingMarksRef.current.set(row.empId.toUpperCase(), {
+      empId: row.empId,
+      status,
+      checkIn: autoCheckIn,
+      checkOut: row.checkOut,
+      note: row.note,
+    });
+    setPendingCount(pendingMarksRef.current.size);
+
+    if (flushTimerRef.current) {
+      clearTimeout(flushTimerRef.current);
+    }
+    flushTimerRef.current = setTimeout(() => {
+      void flushPendingMarks();
+    }, 650);
   };
 
   const handleMarkShift = async (
@@ -393,6 +692,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     onlyUnmarked: boolean,
   ) => {
     if (!data) return;
+    await flushPendingMarks();
     setBusyKey(`SHIFT:${shiftCode}`);
     try {
       const defaultIn = isCheckInEligible(status) ? getCurrentTimeHm() : '';
@@ -403,6 +703,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           shiftCode,
           status,
           team: teamFilter,
+          tl: tlFilter,
+          category: staffCategoryFilter,
           onlyUnmarked,
           checkIn: defaultIn,
         },
@@ -413,7 +715,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         onNotify(
           `Marked ${res.updatedCount} employee(s) in shift ${shiftCode} as ${getStatusMeta(status).label}.`,
         );
-        await loadAttendance(data.date, teamFilter, shiftFilter);
+        await loadAttendance(data.date, teamFilter, shiftFilter, tlFilter, staffCategoryFilter);
       }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Shift-wise marking failed.', true);
@@ -422,7 +724,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     }
   };
 
-  const openDetailModal = (row: AttendanceDayRow) => {
+  const openDetailModal = async (row: AttendanceDayRow) => {
+    await flushPendingMarks();
     setEditRow(row);
     const defaultStatus =
       row.status === 'UNMARKED'
@@ -439,6 +742,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     if (!data || !editRow) return;
     setBusyKey(editRow.empId);
     try {
+      const nowIsoStr = new Date().toISOString();
       await apiRequest('/api/attendance/mark', {
         method: 'POST',
         body: {
@@ -450,9 +754,27 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           note: editNote,
         },
       });
+      setData((prev) => {
+        if (!prev) return prev;
+        const nextRows = prev.rows.map((r) =>
+          r.empId.toUpperCase() === editRow.empId.toUpperCase()
+            ? {
+                ...r,
+                status: editStatus,
+                checkIn: editCheckIn,
+                checkOut: editCheckOut,
+                note: editNote,
+                markedBy: user.empId,
+                markedByName: user.name,
+                markedByRole: user.role,
+                markedAt: nowIsoStr,
+              }
+            : r,
+        );
+        return recomputeAttendanceSnapshot(prev, nextRows);
+      });
       onNotify(`Updated attendance details for ${editRow.name}.`);
       setEditRow(null);
-      await loadAttendance(data.date, teamFilter, shiftFilter);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to update attendance.', true);
     } finally {
@@ -462,6 +784,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   const handleBulkApplySelected = async () => {
     if (!data || selectedEmpIds.length === 0) return;
+    await flushPendingMarks();
     setBusyKey('BULK');
     try {
       const defaultIn = isCheckInEligible(bulkStatus) ? getCurrentTimeHm() : '';
@@ -477,7 +800,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         },
       });
       onNotify(`Marked ${res.updatedCount} employee(s) as ${getStatusMeta(bulkStatus).label}.`);
-      await loadAttendance(data.date, teamFilter, shiftFilter);
+      await loadAttendance(data.date, teamFilter, shiftFilter, tlFilter, staffCategoryFilter);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Bulk mark failed.', true);
     } finally {
@@ -487,6 +810,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   const handleAutoSyncFromRoster = async (mode: 'OFFS' | 'WORKING_PRESENT') => {
     if (!data) return;
+    await flushPendingMarks();
     const targets = data.rows.filter((r) => r.canMark && r.status === 'UNMARKED');
     const entries: Array<{ empId: string; status: AttendanceStatus; checkIn?: string; note?: string }> = [];
 
@@ -533,7 +857,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         body: { date: data.date, entries },
       });
       onNotify(`Updated ${res.updatedCount} unmarked staff record(s).`);
-      await loadAttendance(data.date, teamFilter, shiftFilter);
+      await loadAttendance(data.date, teamFilter, shiftFilter, tlFilter, staffCategoryFilter);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Auto-mark failed.', true);
     } finally {
@@ -543,10 +867,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   const handleExportCsv = async () => {
     if (!data) return;
+    await flushPendingMarks();
     try {
       const qs = new URLSearchParams({ date: data.date });
       if (teamFilter) qs.set('team', teamFilter);
       if (shiftFilter) qs.set('shift', shiftFilter);
+      if (tlFilter) qs.set('tl', tlFilter);
+      if (!isSelfOnly && staffCategoryFilter) qs.set('category', staffCategoryFilter);
       const res = await apiRequest<{ filename: string; csv: string }>(`/api/attendance/export?${qs.toString()}`);
       downloadTextFile(res.filename, res.csv);
       onNotify(`Exported ${res.filename}`);
@@ -573,9 +900,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     setCollapsedShifts((prev) => ({ ...prev, [code]: !prev[code] }));
   };
 
-  const handleJumpFromShrinkage = (date: string, shiftCode?: string) => {
+  const handleJumpFromShrinkage = (
+    date: string,
+    shiftCode?: string,
+    category?: StaffCategory,
+  ) => {
     setSelectedDate(date);
     setShiftFilter(shiftCode || '');
+    if (category && !isSelfOnly) {
+      setStaffCategoryFilter(category);
+    }
     setViewMode('SHIFT_WISE');
   };
 
@@ -640,7 +974,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   <button
                     type="button"
                     aria-label="Previous day"
-                    onClick={() => activeDate && setSelectedDate(shiftDateYmd(activeDate, -1))}
+                    onClick={() =>
+                      activeDate && void runAfterFlush(() => setSelectedDate(shiftDateYmd(activeDate, -1)))
+                    }
                     className="min-h-[38px] min-w-[36px] flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -649,13 +985,18 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     type="date"
                     aria-label="Attendance date"
                     value={activeDate}
-                    onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val) void runAfterFlush(() => setSelectedDate(val));
+                    }}
                     className="bg-transparent text-slate-800 font-mono text-xs font-semibold px-2 py-1.5 focus:outline-none min-w-0"
                   />
                   <button
                     type="button"
                     aria-label="Next day"
-                    onClick={() => activeDate && setSelectedDate(shiftDateYmd(activeDate, 1))}
+                    onClick={() =>
+                      activeDate && void runAfterFlush(() => setSelectedDate(shiftDateYmd(activeDate, 1)))
+                    }
                     className="min-h-[38px] min-w-[36px] flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -665,7 +1006,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 {data && activeDate !== data.today && (
                   <button
                     type="button"
-                    onClick={() => setSelectedDate(data.today)}
+                    onClick={() => void runAfterFlush(() => setSelectedDate(data.today))}
                     className="btn-3d-secondary px-3.5 py-2 min-h-[42px] text-xs font-semibold rounded-xl whitespace-nowrap"
                   >
                     Today
@@ -701,7 +1042,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         </div>
 
         {/* Mode Switcher Bar inside Hero (for operational roles & view-only staff register) */}
-        {user.role !== 'AGENT' && (
+        {!isSelfOnly && (
           <div className="relative z-10 mt-5 pt-4 border-t border-slate-300/70 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -731,7 +1072,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               {!isViewOnlyOthers && (
                 <button
                   type="button"
-                  onClick={() => setViewMode('SHRINKAGE')}
+                  onClick={() => void runAfterFlush(() => setViewMode('SHRINKAGE'))}
                   className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-bold transition-all ${
                     viewMode === 'SHRINKAGE'
                       ? 'bg-gradient-to-b from-slate-600 to-slate-700 text-white shadow-sm'
@@ -744,32 +1085,46 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               )}
             </div>
 
-            {user.role === 'SUPER_ADMIN' && onManageCodes && (
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {(pendingCount > 0 || flushingMarks) && (
                 <button
                   type="button"
-                  onClick={() => onManageCodes('shifts')}
-                  className="btn-3d-secondary inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl text-xs font-semibold whitespace-nowrap"
+                  onClick={() => void flushPendingMarks()}
+                  disabled={flushingMarks}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-300 hover:bg-teal-100 whitespace-nowrap"
                 >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
-                  Manage Shifts
+                  <Loader2 className={`w-3.5 h-3.5 ${flushingMarks ? 'animate-spin' : ''}`} />
+                  {flushingMarks ? 'Saving changes...' : `Save ${pendingCount} change(s) now`}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onManageCodes('attendance_codes')}
-                  className="btn-3d-secondary inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl text-xs font-semibold whitespace-nowrap"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
-                  Attendance Codes
-                </button>
-              </div>
-            )}
+              )}
+
+              {user.role === 'SUPER_ADMIN' && onManageCodes && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void runAfterFlush(() => onManageCodes('shifts'))}
+                    className="btn-3d-secondary inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl text-xs font-semibold whitespace-nowrap"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
+                    Manage Shifts
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runAfterFlush(() => onManageCodes('attendance_codes'))}
+                    className="btn-3d-secondary inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl text-xs font-semibold whitespace-nowrap"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
+                    Attendance Codes
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         )}
       </section>
 
-      {/* Agent Attendance Disclaimer */}
-      {user.role === 'AGENT' && (
+      {/* Personal Attendance Disclaimer */}
+      {isSelfOnly && (
         <section
           role="note"
           aria-label="Attendance disclaimer"
@@ -792,17 +1147,145 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       )}
 
       {/* SHRINKAGE MODE */}
-      {viewMode === 'SHRINKAGE' && user.role !== 'AGENT' && !isViewOnlyOthers ? (
+      {viewMode === 'SHRINKAGE' && !isSelfOnly && !isViewOnlyOthers ? (
         <ShrinkagePanel
           anchorDate={activeDate || data?.today || ''}
           initialTeam={teamFilter}
+          initialCategory={staffCategoryFilter === 'OPS_SUPPORT' ? 'OPS_SUPPORT' : 'CDO'}
           onJumpToDate={handleJumpFromShrinkage}
           onNotify={onNotify}
         />
       ) : (
         <>
+          {/* Staff Category Bifurcation Bar: Customer Delight Officers vs Ops Support */}
+          {!isSelfOnly && (
+            <section className="surface-3d rounded-2xl p-3 sm:p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void runAfterFlush(() => {
+                      setShiftFilter('');
+                      setStaffCategoryFilter('CDO');
+                    })
+                  }
+                  className={`flex items-center justify-between gap-2.5 px-4 py-3 rounded-xl border text-left transition-all ${
+                    staffCategoryFilter === 'CDO'
+                      ? 'bg-gradient-to-b from-teal-700 to-teal-800 text-white border-teal-800 shadow-sm'
+                      : 'bg-white text-slate-700 border-slate-300/80 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Headphones
+                      className={`w-4 h-4 shrink-0 ${
+                        staffCategoryFilter === 'CDO' ? 'text-teal-200' : 'text-teal-700'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">Customer Delight Officers</div>
+                      <div
+                        className={`text-[11px] truncate ${
+                          staffCategoryFilter === 'CDO' ? 'text-teal-100/90' : 'text-slate-500'
+                        }`}
+                      >
+                        All Agents
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono text-sm font-bold tabular-nums shrink-0 ${
+                      staffCategoryFilter === 'CDO' ? 'text-white' : 'text-slate-800'
+                    }`}
+                  >
+                    {data?.categoryCounts?.cdo ?? '—'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    void runAfterFlush(() => {
+                      setShiftFilter('');
+                      setStaffCategoryFilter('OPS_SUPPORT');
+                    })
+                  }
+                  className={`flex items-center justify-between gap-2.5 px-4 py-3 rounded-xl border text-left transition-all ${
+                    staffCategoryFilter === 'OPS_SUPPORT'
+                      ? 'bg-gradient-to-b from-indigo-700 to-indigo-800 text-white border-indigo-800 shadow-sm'
+                      : 'bg-white text-slate-700 border-slate-300/80 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ShieldCheck
+                      className={`w-4 h-4 shrink-0 ${
+                        staffCategoryFilter === 'OPS_SUPPORT' ? 'text-indigo-200' : 'text-indigo-700'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">Ops Support</div>
+                      <div
+                        className={`text-[11px] truncate ${
+                          staffCategoryFilter === 'OPS_SUPPORT' ? 'text-indigo-100/90' : 'text-slate-500'
+                        }`}
+                      >
+                        TLs, Support Staff, WFM &amp; Managers
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono text-sm font-bold tabular-nums shrink-0 ${
+                      staffCategoryFilter === 'OPS_SUPPORT' ? 'text-white' : 'text-slate-800'
+                    }`}
+                  >
+                    {data?.categoryCounts?.opsSupport ?? '—'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    void runAfterFlush(() => {
+                      setShiftFilter('');
+                      setStaffCategoryFilter('ALL');
+                    })
+                  }
+                  className={`flex items-center justify-between gap-2.5 px-4 py-3 rounded-xl border text-left transition-all ${
+                    staffCategoryFilter === 'ALL'
+                      ? 'bg-gradient-to-b from-slate-700 to-slate-800 text-white border-slate-800 shadow-sm'
+                      : 'bg-white text-slate-700 border-slate-300/80 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Users
+                      className={`w-4 h-4 shrink-0 ${
+                        staffCategoryFilter === 'ALL' ? 'text-slate-200' : 'text-slate-600'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">All Staff Combined</div>
+                      <div
+                        className={`text-[11px] truncate ${
+                          staffCategoryFilter === 'ALL' ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        CDO + Ops Support
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono text-sm font-bold tabular-nums shrink-0 ${
+                      staffCategoryFilter === 'ALL' ? 'text-white' : 'text-slate-800'
+                    }`}
+                  >
+                    {data?.categoryCounts?.all ?? '—'}
+                  </span>
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* KPI Summary Strip (includes live Day Shrinkage % for operational roles) */}
-          {summary && user.role !== 'AGENT' && (
+          {summary && !isSelfOnly && (
             <section
               className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 ${
                 isViewOnlyOthers ? 'xl:grid-cols-4' : 'xl:grid-cols-5'
@@ -858,12 +1341,18 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               {!isViewOnlyOthers && (
                 <button
                   type="button"
-                  onClick={() => setViewMode('SHRINKAGE')}
+                  onClick={() => void runAfterFlush(() => setViewMode('SHRINKAGE'))}
                   className="kpi-3d rounded-2xl p-4 relative overflow-hidden sm:col-span-2 md:col-span-1 text-left hover:ring-2 hover:ring-indigo-400 transition-all min-w-0"
                 >
                   <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 via-amber-500 to-violet-500" />
                   <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between gap-2">
-                    <span className="truncate">Day Shrinkage</span>
+                    <span className="truncate">
+                      {staffCategoryFilter === 'CDO'
+                        ? 'CDO Shrinkage'
+                        : staffCategoryFilter === 'OPS_SUPPORT'
+                          ? 'Ops Support Shrinkage'
+                          : 'Day Shrinkage'}
+                    </span>
                     <span className="text-[10px] font-bold text-indigo-600 shrink-0">Details →</span>
                   </div>
                   <div className="mt-1 flex items-baseline gap-2">
@@ -888,7 +1377,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           )}
 
           {/* Filter & Quick-Action Toolbar (WFM, TL, Manager, Super Admin & Others View-Only) */}
-          {user.role !== 'AGENT' && (
+          {!isSelfOnly && (
             <section className="surface-3d rounded-2xl p-4 space-y-3">
               <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
@@ -907,7 +1396,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     <select
                       aria-label="Filter by shift"
                       value={shiftFilter}
-                      onChange={(e) => setShiftFilter(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        void runAfterFlush(() => setShiftFilter(val));
+                      }}
                       className="px-3 py-2 text-xs font-semibold border border-indigo-300/80 rounded-xl bg-indigo-50/40 text-slate-800 min-h-[42px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="">All Shifts ({data?.shifts?.length || 0})</option>
@@ -921,7 +1413,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     <select
                       aria-label="Filter by reporting TL"
                       value={tlFilter}
-                      onChange={(e) => setTlFilter(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        void runAfterFlush(() => setTlFilter(val));
+                      }}
                       className="px-3 py-2 text-xs font-medium border border-slate-300/80 rounded-xl bg-white min-h-[42px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="">All Reporting TLs</option>
@@ -936,7 +1431,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       <select
                         aria-label="Filter by team"
                         value={teamFilter}
-                        onChange={(e) => setTeamFilter(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          void runAfterFlush(() => setTeamFilter(val));
+                        }}
                         className="px-3 py-2 text-xs font-medium border border-slate-300/80 rounded-xl bg-white min-h-[42px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       >
                         <option value="">All Teams</option>
@@ -966,13 +1464,15 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     {(search || shiftFilter || tlFilter || teamFilter || statusFilter !== 'ALL') && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setSearch('');
-                          setShiftFilter('');
-                          setTlFilter('');
-                          setTeamFilter('');
-                          setStatusFilter('ALL');
-                        }}
+                        onClick={() =>
+                          void runAfterFlush(() => {
+                            setSearch('');
+                            setShiftFilter('');
+                            setTlFilter('');
+                            setTeamFilter('');
+                            setStatusFilter('ALL');
+                          })
+                        }
                         className="px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 rounded-xl min-h-[38px]"
                       >
                         Clear
@@ -1039,7 +1539,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           )}
 
           {/* SHIFT-WISE ATTENDANCE MARKING VIEW */}
-          {viewMode === 'SHIFT_WISE' && user.role !== 'AGENT' ? (
+          {viewMode === 'SHIFT_WISE' && !isSelfOnly ? (
             loading ? (
               <div className="surface-3d rounded-2xl p-10 text-center text-xs text-slate-500">
                 Loading shift-wise attendance groups...
@@ -1219,7 +1719,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                                     <div className="min-w-0">
                                       <div className="text-sm font-bold text-slate-900 truncate">{row.name}</div>
                                       <div className="text-[11px] font-mono text-slate-500">
-                                        {row.empId} · {row.team || 'Unassigned'} · {roleLabel(row.role)}
+                                        {row.empId} · {row.team || 'Unassigned'} ·{' '}
+                                        <span
+                                          className={`font-sans font-semibold ${
+                                            row.staffCategory === 'CDO' ? 'text-teal-700' : 'text-indigo-700'
+                                          }`}
+                                        >
+                                          {row.staffCategoryLabel ||
+                                            (row.role === 'AGENT' ? 'Customer Delight Officers' : 'Ops Support')}
+                                        </span>{' '}
+                                        · {roleLabel(row.role)}
                                         {row.isOwnTeam ? ' · Your Team' : ''}
                                       </div>
                                       {row.role === 'AGENT' && (row.tlName || row.tlId) && (
@@ -1336,7 +1845,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                                           <div className="text-[11px] font-medium text-slate-700">{row.designation}</div>
                                         )}
                                         <div className="text-[11px] text-slate-500">
-                                          {row.team || 'Unassigned'} · {roleLabel(row.role)}
+                                          {row.team || 'Unassigned'} ·{' '}
+                                          <span
+                                            className={`font-semibold ${
+                                              row.staffCategory === 'CDO' ? 'text-teal-700' : 'text-indigo-700'
+                                            }`}
+                                          >
+                                            {row.staffCategoryLabel ||
+                                              (row.role === 'AGENT' ? 'Customer Delight Officers' : 'Ops Support')}
+                                          </span>{' '}
+                                          · {roleLabel(row.role)}
                                           {row.isOwnTeam && (
                                             <span className="text-indigo-700 font-semibold"> · Your Team</span>
                                           )}
@@ -1483,7 +2001,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                               <div className="min-w-0">
                                 <div className="text-sm font-bold text-slate-900 truncate">{row.name}</div>
                                 <div className="text-[11px] text-slate-500 font-mono">
-                                  {row.empId} · {row.team || 'Unassigned'} · {roleLabel(row.role)}
+                                  {row.empId} · {row.team || 'Unassigned'} ·{' '}
+                                  <span
+                                    className={`font-sans font-semibold ${
+                                      row.staffCategory === 'CDO' ? 'text-teal-700' : 'text-indigo-700'
+                                    }`}
+                                  >
+                                    {row.staffCategoryLabel ||
+                                      (row.role === 'AGENT' ? 'Customer Delight Officers' : 'Ops Support')}
+                                  </span>{' '}
+                                  · {roleLabel(row.role)}
                                   {row.isOwnTeam ? ' · Your Team' : ''}
                                 </div>
                                 {row.role === 'AGENT' && (row.tlName || row.tlId) && (
@@ -1643,7 +2170,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                                   <div className="text-[11px] font-medium text-slate-700">{row.designation}</div>
                                 )}
                                 <div className="text-[11px] text-slate-500">
-                                  {row.team || 'Unassigned'} · {roleLabel(row.role)}
+                                  {row.team || 'Unassigned'} ·{' '}
+                                  <span
+                                    className={`font-semibold ${
+                                      row.staffCategory === 'CDO' ? 'text-teal-700' : 'text-indigo-700'
+                                    }`}
+                                  >
+                                    {row.staffCategoryLabel ||
+                                      (row.role === 'AGENT' ? 'Customer Delight Officers' : 'Ops Support')}
+                                  </span>{' '}
+                                  · {roleLabel(row.role)}
                                   {row.isOwnTeam && (
                                     <span className="text-indigo-700 font-semibold"> · Your Team</span>
                                   )}

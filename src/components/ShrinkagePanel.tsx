@@ -5,16 +5,24 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
+  Headphones,
   Layers,
+  ShieldCheck,
   TrendingDown,
 } from 'lucide-react';
 import { apiRequest, downloadTextFile, getShiftStyleClasses } from '../api';
-import type { DayShrinkageRow, ShrinkageMetrics, ShrinkageReportResponse } from '../types';
+import type {
+  DayShrinkageRow,
+  ShrinkageMetrics,
+  ShrinkageReportResponse,
+  StaffCategory,
+} from '../types';
 
 interface ShrinkagePanelProps {
   anchorDate: string;
   initialTeam?: string;
-  onJumpToDate: (date: string, shiftCode?: string) => void;
+  initialCategory?: StaffCategory;
+  onJumpToDate: (date: string, shiftCode?: string, staffCategory?: StaffCategory) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -48,9 +56,11 @@ function getShrinkageTone(pct: number): { text: string; bar: string; label: stri
 export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
   anchorDate,
   initialTeam = '',
+  initialCategory = 'CDO',
   onJumpToDate,
   onNotify,
 }) => {
+  const [staffCategory, setStaffCategory] = useState<StaffCategory>(initialCategory);
   const [endDate, setEndDate] = useState(anchorDate || '');
   const [startDate, setStartDate] = useState(anchorDate ? shiftDateYmd(anchorDate, -6) : '');
   const [preset, setPreset] = useState<'DAY' | '7D' | '14D' | '30D' | 'CUSTOM'>('7D');
@@ -71,6 +81,10 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
     setTeamFilter(initialTeam);
   }, [initialTeam]);
 
+  useEffect(() => {
+    setStaffCategory(initialCategory);
+  }, [initialCategory]);
+
   const loadShrinkage = useCallback(async () => {
     if (!startDate || !endDate) return;
     if (startDate > endDate) {
@@ -79,7 +93,7 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
     }
     setLoading(true);
     try {
-      const qs = new URLSearchParams({ startDate, endDate });
+      const qs = new URLSearchParams({ startDate, endDate, category: staffCategory });
       if (teamFilter) qs.set('team', teamFilter);
       if (shiftFilter) qs.set('shift', shiftFilter);
       const res = await apiRequest<ShrinkageReportResponse>(`/api/attendance/shrinkage?${qs.toString()}`);
@@ -89,7 +103,7 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [startDate, endDate, teamFilter, shiftFilter, onNotify]);
+  }, [startDate, endDate, teamFilter, shiftFilter, staffCategory, onNotify]);
 
   useEffect(() => {
     loadShrinkage();
@@ -109,7 +123,7 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
   const handleExportShrinkage = async () => {
     if (!startDate || !endDate) return;
     try {
-      const qs = new URLSearchParams({ startDate, endDate });
+      const qs = new URLSearchParams({ startDate, endDate, category: staffCategory });
       if (teamFilter) qs.set('team', teamFilter);
       if (shiftFilter) qs.set('shift', shiftFilter);
       const res = await apiRequest<{ filename: string; csv: string }>(
@@ -128,9 +142,78 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
 
   const overall: ShrinkageMetrics | undefined = report?.overall;
   const overallTone = getShrinkageTone(overall?.shrinkagePct || 0);
+  const categoryLabel =
+    staffCategory === 'CDO' ? 'Customer Delight Officers' : 'Ops Support';
 
   return (
     <div className="space-y-5">
+      {/* Separate Shrinkage View Switcher: Customer Delight Officers vs Ops Support */}
+      <section className="surface-3d rounded-2xl p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (staffCategory !== 'CDO') {
+                  setShiftFilter('');
+                  setStaffCategory('CDO');
+                }
+              }}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all ${
+                staffCategory === 'CDO'
+                  ? 'bg-gradient-to-b from-slate-700 to-slate-800 text-white border-slate-800 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-300/80 hover:bg-slate-50'
+              }`}
+            >
+              <Headphones
+                className={`w-4 h-4 shrink-0 ${staffCategory === 'CDO' ? 'text-teal-300' : 'text-teal-700'}`}
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight">Customer Delight Officers</div>
+                <div
+                  className={`text-[11px] mt-0.5 ${
+                    staffCategory === 'CDO' ? 'text-slate-300' : 'text-slate-500'
+                  }`}
+                >
+                  All Agents shrinkage &amp; attainment
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (staffCategory !== 'OPS_SUPPORT') {
+                  setShiftFilter('');
+                  setStaffCategory('OPS_SUPPORT');
+                }
+              }}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all ${
+                staffCategory === 'OPS_SUPPORT'
+                  ? 'bg-gradient-to-b from-slate-700 to-slate-800 text-white border-slate-800 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-300/80 hover:bg-slate-50'
+              }`}
+            >
+              <ShieldCheck
+                className={`w-4 h-4 shrink-0 ${
+                  staffCategory === 'OPS_SUPPORT' ? 'text-indigo-300' : 'text-indigo-700'
+                }`}
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-bold leading-tight">Ops Support</div>
+                <div
+                  className={`text-[11px] mt-0.5 ${
+                    staffCategory === 'OPS_SUPPORT' ? 'text-slate-300' : 'text-slate-500'
+                  }`}
+                >
+                  TLs, Support Staff, WFM &amp; Managers shrinkage
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Range & Filter Controls */}
       <section className="surface-3d rounded-2xl p-4 space-y-3">
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
@@ -227,7 +310,9 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
         <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
           <div className="kpi-3d rounded-2xl p-4 relative overflow-hidden min-w-0">
             <div className={`absolute top-0 left-0 right-0 h-1 ${overallTone.bar}`} />
-            <div className="text-[11px] font-semibold text-slate-500">Total Shrinkage</div>
+            <div className="text-[11px] font-semibold text-slate-500">
+              {categoryLabel} Shrinkage
+            </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className={`text-2xl font-bold font-mono tabular-nums ${overallTone.text}`}>
                 {overall.shrinkagePct.toFixed(1)}%
@@ -314,7 +399,9 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
               <div className="flex items-center gap-2.5">
                 <Layers className="w-4 h-4 text-teal-700 shrink-0" />
                 <div>
-                  <h3 className="text-sm font-bold tracking-tight">Shift-Wise Shrinkage</h3>
+                  <h3 className="text-sm font-bold tracking-tight">
+                    Shift-Wise Shrinkage · {categoryLabel}
+                  </h3>
                   <p className="text-[11px] text-slate-500 font-mono">
                     {report.startDate === report.endDate
                       ? report.startDate
@@ -495,7 +582,9 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
               <div className="flex items-center gap-2.5">
                 <TrendingDown className="w-4 h-4 text-slate-600 shrink-0" />
                 <div>
-                  <h3 className="text-sm font-bold tracking-tight">Day-Wise Shrinkage</h3>
+                  <h3 className="text-sm font-bold tracking-tight">
+                    Day-Wise Shrinkage · {categoryLabel}
+                  </h3>
                   <p className="text-[11px] text-slate-500">
                     Click any day to inspect its shift-wise breakdown, or open that day to mark attendance.
                   </p>
@@ -553,7 +642,7 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
 
                           <button
                             type="button"
-                            onClick={() => onJumpToDate(day.date)}
+                            onClick={() => onJumpToDate(day.date, undefined, staffCategory)}
                             className="xl:hidden btn-3d-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg shrink-0"
                           >
                             Mark
@@ -620,7 +709,7 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
 
                           <button
                             type="button"
-                            onClick={() => onJumpToDate(day.date)}
+                            onClick={() => onJumpToDate(day.date, undefined, staffCategory)}
                             className="hidden xl:inline-flex btn-3d-secondary items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg whitespace-nowrap shrink-0"
                           >
                             Mark Day
@@ -679,7 +768,7 @@ export const ShrinkagePanel: React.FC<ShrinkagePanelProps> = ({
                                       </span>
                                       <button
                                         type="button"
-                                        onClick={() => onJumpToDate(day.date, sh.shiftCode)}
+                                        onClick={() => onJumpToDate(day.date, sh.shiftCode, staffCategory)}
                                         className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 inline-flex items-center gap-0.5"
                                       >
                                         Mark Shift

@@ -61,6 +61,7 @@ export interface UserRecord {
   canModifyApprovedLeave?: boolean;
   passwordHash: string;
   salt: string;
+  passwordUpdatedAt?: string;
   mustChangePwd: boolean;
   failedAttempts: number;
   lockedUntil: string;

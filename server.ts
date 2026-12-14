@@ -143,11 +143,23 @@ const READ_ONLY_POST_PATHS = new Set([
   '/auth/logout',
 ]);
 
+function isStrictCredentialSyncPath(reqPath: string): boolean {
+  return (
+    reqPath === '/auth/change-password' ||
+    reqPath === '/auth/bootstrap' ||
+    reqPath === '/users' ||
+    reqPath === '/users/import' ||
+    reqPath === '/users/bulk-modify' ||
+    /^\/users\/[^/]+\/reset-password$/.test(reqPath) ||
+    /^\/users\/[^/]+$/.test(reqPath)
+  );
+}
+
 // Durable cloud persistence guard for production API traffic (critical on Cloud Run / republish):
 // 1. Hydrates from Master Google Sheet before reads/writes on freshly booted or idle instances.
 // 2. Refuses mutations if a configured Master Sheet has never hydrated (preventing stale overwrites).
 // 3. Synchronously flushes every mutation to Master Google Sheet BEFORE the HTTP response completes
-//    so Cloud Run CPU throttling or container republish can never drop saved entries.
+//    so Cloud Run CPU throttling or container republish can never drop saved entries or password changes.
 app.use('/api', async (req, res, next) => {
   if (isInDemoContext()) {
     next();
@@ -177,10 +189,12 @@ app.use('/api', async (req, res, next) => {
     (READ_ONLY_POST_PATHS.has(reqPath) || reqPath.endsWith('/check-conflicts'));
   const isMutating =
     ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !isReadOnlyPost;
+  const isCredentialSync = isMutating && isStrictCredentialSyncPath(reqPath);
+  const forceCloudRefresh = isCredentialSync || reqPath === '/auth/login';
 
   try {
     if (isMutating) {
-      await refreshCloudBeforeMutation();
+      await refreshCloudBeforeMutation({ force: forceCloudRefresh });
     } else {
       await refreshCloudBeforeRead();
     }
@@ -208,16 +222,31 @@ app.use('/api', async (req, res, next) => {
 
       const seqAfter = getLocalMutationSeq();
       if (res.statusCode < 400 && seqAfter > seqBefore && !isInDemoContext()) {
-        void flushPendingSheetSyncNow({ targetSeq: seqAfter })
+        void flushPendingSheetSyncNow({
+          targetSeq: seqAfter,
+          throwOnError: isCredentialSync,
+        })
+          .then(() => {
+            if (!res.headersSent) {
+              origJson(body);
+            }
+          })
           .catch((err) => {
             console.error(
               '[GoogleSheetDB] Durable request-end sync failed (retry scheduled):',
               err instanceof Error ? err.message : err,
             );
-          })
-          .finally(() => {
             if (!res.headersSent) {
-              origJson(body);
+              if (isCredentialSync) {
+                res.status(503);
+                origJson({
+                  ok: false,
+                  error:
+                    'Could not persist the updated credentials to the Master Google Sheet right now. Please retry in a moment.',
+                });
+              } else {
+                origJson(body);
+              }
             }
           });
         return res;
@@ -798,11 +827,12 @@ function enforceRosterDeadlines(db: DatabaseSchema): boolean {
           `${closedMsg} Roster "${roster.title}" has been auto-finalized.`,
         );
 
+        suppressAllPopupsForRoster(db, roster.rosterId);
         createUserAlert(db, {
           rosterId: roster.rosterId,
           rosterTitle: roster.title,
           event: 'ROSTER_FINALIZED',
-          targetRoles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT'],
+          targetRoles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT'],
           title: `Roster Finalized (${hoursLabel} Window Closed)`,
           message: `"${roster.title}" has been auto-finalized. ${closedMsg}`,
           deadlineAt: roster.reviewDeadlineAt,
@@ -1137,17 +1167,25 @@ app.patch('/api/auth/profile', async (req, res) => {
 // 1b. In-App Notifications & Role-Specific Popups
 // ---------------------------------------------------------------------------
 
+function suppressAllPopupsForRoster(db: DatabaseSchema, rosterId: string): void {
+  if (!rosterId) return;
+  for (const alert of db.userAlerts || []) {
+    if (alert.rosterId === rosterId && alert.requiresPopup) {
+      alert.requiresPopup = false;
+    }
+  }
+}
+
 app.get('/api/alerts/my', (req, res) => {
   const auth = requireAuth(req, res);
   if (!auth) return;
 
-  if (auth.user.role === 'OTHERS') {
-    res.json({ ok: true, data: { pendingPopups: [], notifications: [], unreadCount: 0 } });
-    return;
-  }
-
   const db = loadDb();
   enforceRosterDeadlines(db);
+
+  const rosterStatusById = new Map(
+    (db.rosters || []).map((r) => [r.rosterId, r.status]),
+  );
 
   const empUpper = auth.user.empId.toUpperCase();
   const matching = (db.userAlerts || [])
@@ -1159,6 +1197,17 @@ app.get('/api/alerts/my', (req, res) => {
     .slice(0, 40)
     .map((a) => {
       const acknowledged = a.acknowledgedBy.some((id) => id.toUpperCase() === empUpper);
+      const linkedRosterStatus = a.rosterId ? rosterStatusById.get(a.rosterId) : undefined;
+      const isApprovedOrArchivedRoster = Boolean(
+        a.rosterId &&
+          (!linkedRosterStatus ||
+            linkedRosterStatus === 'APPROVED' ||
+            linkedRosterStatus === 'ARCHIVED'),
+      );
+      const effectiveRequiresPopup =
+        Boolean(a.requiresPopup) &&
+        a.event !== 'ROSTER_FINALIZED' &&
+        !isApprovedOrArchivedRoster;
       return {
         id: a.id,
         rosterId: a.rosterId,
@@ -1171,7 +1220,7 @@ app.get('/api/alerts/my', (req, res) => {
         createdBy: a.createdBy,
         createdByName: a.createdByName,
         createdAt: a.createdAt,
-        requiresPopup: a.requiresPopup,
+        requiresPopup: effectiveRequiresPopup,
         acknowledged,
       };
     });
@@ -1190,7 +1239,7 @@ app.get('/api/alerts/my', (req, res) => {
 });
 
 app.post('/api/alerts/:id/acknowledge', async (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT', 'OTHERS']);
   if (!auth) return;
 
   try {
@@ -1212,7 +1261,7 @@ app.post('/api/alerts/:id/acknowledge', async (req, res) => {
 });
 
 app.post('/api/alerts/acknowledge-all', async (req, res) => {
-  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT', 'OTHERS']);
   if (!auth) return;
 
   await withLock(() => {
@@ -2230,11 +2279,12 @@ app.post('/api/rosters/:id/tl-confirm-final', async (req, res) => {
           `[Roster & Attendance Desk] Final Roster Confirmed: ${roster.title}`,
           `All Team Leads have confirmed "${roster.title}" as final. Only Operations Managers can now update or swap agent shifts.`,
         );
+        suppressAllPopupsForRoster(db, roster.rosterId);
         createUserAlert(db, {
           rosterId: roster.rosterId,
           rosterTitle: roster.title,
           event: 'ROSTER_FINALIZED',
-          targetRoles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT'],
+          targetRoles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT'],
           title: 'Roster Confirmed as Final',
           message: `All Team Leads have confirmed "${roster.title}" as final.`,
           deadlineAt: roster.reviewDeadlineAt,
@@ -2479,11 +2529,51 @@ app.post('/api/rosters/:id/manager-shift-swap', async (req, res) => {
   }
 });
 
+function deleteRosterRecord(
+  db: ReturnType<typeof loadDb>,
+  rosterId: string,
+  actor: UserRecord,
+  auditAction: string,
+  reason = '',
+) {
+  const idx = db.rosters.findIndex((r) => r.rosterId === rosterId);
+  if (idx === -1) throw new Error('Roster not found.');
+  const roster = db.rosters[idx];
+  const removedShifts = db.rosterShifts.filter((s) => s.rosterId === roster.rosterId).length;
+  const removedRequests = db.requests.filter((r) => r.rosterId === roster.rosterId).length;
+
+  db.rosters.splice(idx, 1);
+  db.rosterShifts = db.rosterShifts.filter((s) => s.rosterId !== roster.rosterId);
+  db.requests = db.requests.filter((r) => r.rosterId !== roster.rosterId);
+  db.userAlerts = (db.userAlerts || []).filter((a) => a.rosterId !== roster.rosterId);
+  for (const plan of db.leavePlans || []) {
+    if (plan.rosterMarkedRosterId === roster.rosterId) {
+      plan.rosterMarked = false;
+      plan.rosterMarkedAt = '';
+      plan.rosterMarkedBy = '';
+      plan.rosterMarkedRosterId = '';
+    }
+  }
+
+  appendAudit(
+    db,
+    actor.empId,
+    actor.role,
+    auditAction,
+    'Roster',
+    roster.rosterId,
+    `Removed ${roster.status} roster "${roster.title}" (${removedShifts} shifts, ${removedRequests} requests)${reason ? ` — Reason: ${reason}` : ''}`,
+  );
+  saveDb(db);
+  return { deleted: true, rosterId: roster.rosterId, title: roster.title, removedShifts, removedRequests };
+}
+
 app.post('/api/rosters/:id/transition', async (req, res) => {
   const action = String(req.body?.action || '').toUpperCase();
   const roleRules: Record<string, Role[] | 'FINAL_APPROVER'> = {
     PUBLISH_REVIEW: ['SUPER_ADMIN', 'MANAGER', 'WFM'],
     DELETE_DRAFT: ['SUPER_ADMIN', 'MANAGER', 'WFM'],
+    DELETE_ROSTER: ['SUPER_ADMIN'],
     CLOSE_REVIEW: ['SUPER_ADMIN', 'MANAGER', 'WFM'],
     APPROVE_FINAL: 'FINAL_APPROVER',
     SEND_BACK: 'FINAL_APPROVER',
@@ -2519,20 +2609,15 @@ app.post('/api/rosters/:id/transition', async (req, res) => {
       const now = nowIso();
 
       if (action === 'DELETE_DRAFT') {
-        if (roster.status !== 'DRAFT') throw new Error('Only DRAFT rosters can be deleted.');
-        db.rosters.splice(idx, 1);
-        db.rosterShifts = db.rosterShifts.filter((s) => s.rosterId !== roster.rosterId);
-        appendAudit(
-          db,
-          auth.user.empId,
-          auth.user.role,
-          'DELETE_DRAFT',
-          'Roster',
-          roster.rosterId,
-          `Deleted draft roster "${roster.title}"`,
-        );
-        saveDb(db);
-        return { deleted: true };
+        if (roster.status !== 'DRAFT') throw new Error('Only DRAFT rosters can be deleted with this action.');
+        return deleteRosterRecord(db, roster.rosterId, auth.user, 'DELETE_DRAFT', note);
+      }
+
+      if (action === 'DELETE_ROSTER') {
+        if (auth.user.role !== 'SUPER_ADMIN') {
+          throw new Error('Only Super Admin can permanently remove an uploaded or approved roster.');
+        }
+        return deleteRosterRecord(db, roster.rosterId, auth.user, 'DELETE_ROSTER', note);
       }
 
       if (action === 'PUBLISH_REVIEW') {
@@ -2572,50 +2657,32 @@ app.post('/api/rosters/:id/transition', async (req, res) => {
           'Closed review and submitted for final approval',
         );
 
-        // Supersede older 48-hour tentative popups for TLs on this roster so TLs see the closed-for-review notice instead
-        const activeTls = db.users.filter((u) => u.status === 'ACTIVE' && u.role === 'TL');
+        // Supersede older tentative roster popups for all users on this roster
         for (const alert of db.userAlerts || []) {
           if (
             alert.rosterId === roster.rosterId &&
-            (alert.event === 'ROSTER_UPLOADED' || alert.event === 'ROSTER_UPDATED') &&
-            alert.targetRoles.includes('TL')
+            (alert.event === 'ROSTER_UPLOADED' || alert.event === 'ROSTER_UPDATED')
           ) {
-            for (const tl of activeTls) {
-              if (!alert.acknowledgedBy.some((id) => id.toUpperCase() === tl.empId.toUpperCase())) {
-                alert.acknowledgedBy.push(tl.empId);
-              }
-            }
+            alert.requiresPopup = false;
           }
         }
 
-        // Notify Team Leads with a clear popup and bell notification
+        // Broadcast popup to ALL active users that the tentative roster has been closed by WFM
+        // and is now in the final approval stage
         createUserAlert(db, {
           rosterId: roster.rosterId,
           rosterTitle: roster.title,
           event: 'ROSTER_REVIEW_CLOSED',
-          targetRoles: ['TL'],
-          title: 'Roster Closed by WFM — Pending Final Closure',
-          message: `The roster "${roster.title}" has been closed by WFM (${auth.user.name}) and is now in review with the Manager for final closure. Change requests are locked.`,
+          targetRoles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT', 'OTHERS'],
+          title: 'Tentative Roster Closed — Final Approval Stage',
+          message: `The tentative roster "${roster.title}" has been closed by WFM (${auth.user.name}) and is now in the final approval stage. Change requests are locked.`,
           createdBy: auth.user.empId,
           createdByName: auth.user.name,
           requiresPopup: true,
         });
 
-        // Notify designated Final Approvers
         const approverUsers = db.users.filter((u) => u.status === 'ACTIVE' && hasFinalApprovalAccess(u));
-        if (approverUsers.length > 0) {
-          createUserAlert(db, {
-            rosterId: roster.rosterId,
-            rosterTitle: roster.title,
-            event: 'ROSTER_REVIEW_CLOSED',
-            targetEmpIds: approverUsers.map((u) => u.empId),
-            title: 'Roster Ready for Final Approval',
-            message: `${auth.user.name} closed review for "${roster.title}". It is now pending your final approval and closure.`,
-            createdBy: auth.user.empId,
-            createdByName: auth.user.name,
-            requiresPopup: false,
-          });
-        }
+        const activeTls = db.users.filter((u) => u.status === 'ACTIVE' && u.role === 'TL');
 
         const recipientEmails = Array.from(
           new Set(
@@ -2629,8 +2696,8 @@ app.post('/api/rosters/:id/transition', async (req, res) => {
           db,
           'ROSTER_SUBMITTED',
           recipientEmails,
-          `[Roster & Attendance Desk] Roster closed by WFM & waiting for final closure: ${roster.title}`,
-          `Roster "${roster.title}" was closed by ${auth.user.name} and is now in review with the Manager for final closure.`,
+          `[Roster & Attendance Desk] Tentative roster closed by WFM & in final approval stage: ${roster.title}`,
+          `The tentative roster "${roster.title}" was closed by ${auth.user.name} and is now in the final approval stage.`,
         );
       } else if (action === 'APPROVE_FINAL') {
         if (roster.status !== 'PENDING_APPROVAL') throw new Error('Roster must be PENDING_APPROVAL to approve.');
@@ -2661,11 +2728,14 @@ app.post('/api/rosters/:id/transition', async (req, res) => {
           `Approved final roster; auto-closed ${closedCount} open request(s)`,
         );
 
+        // Once approved, suppress all pending acknowledgement popups for this roster
+        suppressAllPopupsForRoster(db, roster.rosterId);
+
         createUserAlert(db, {
           rosterId: roster.rosterId,
           rosterTitle: roster.title,
           event: 'ROSTER_FINALIZED',
-          targetRoles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'AGENT'],
+          targetRoles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT'],
           title: 'Final Roster Approved & Closed',
           message: `The roster "${roster.title}" has been finally approved and closed by ${auth.user.name}.`,
           createdBy: auth.user.empId,
@@ -2713,6 +2783,7 @@ app.post('/api/rosters/:id/transition', async (req, res) => {
         appendAudit(db, auth.user.empId, auth.user.role, 'REOPEN_ROSTER', 'Roster', roster.rosterId, `Reopened roster: ${note}`);
       } else if (action === 'ARCHIVE') {
         roster.status = 'ARCHIVED';
+        suppressAllPopupsForRoster(db, roster.rosterId);
         appendAudit(db, auth.user.empId, auth.user.role, 'ARCHIVE_ROSTER', 'Roster', roster.rosterId, 'Archived roster');
       }
 
@@ -2723,6 +2794,23 @@ app.post('/api/rosters/:id/transition', async (req, res) => {
     res.json({ ok: true, data: result });
   } catch (err) {
     res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Transition failed.' });
+  }
+});
+
+app.delete('/api/rosters/:id', async (req, res) => {
+  const auth = requireAuth(req, res, ['SUPER_ADMIN']);
+  if (!auth) return;
+
+  try {
+    const reason = String(req.body?.reason || req.body?.note || req.query.reason || '').trim();
+    const result = await withLock(() => {
+      const db = loadDb();
+      return deleteRosterRecord(db, req.params.id, auth.user, 'DELETE_ROSTER', reason);
+    });
+    res.json({ ok: true, data: result });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to remove roster.';
+    res.status(msg === 'Roster not found.' ? 404 : 400).json({ ok: false, error: msg });
   }
 });
 
@@ -5112,12 +5200,14 @@ app.post('/api/users/:empId/reset-password', async (req, res) => {
 
       const tempPassword = generateTempPassword();
       const { hash, salt } = hashPassword(tempPassword);
+      const now = nowIso();
       target.passwordHash = hash;
       target.salt = salt;
+      target.passwordUpdatedAt = now;
       target.mustChangePwd = true;
       target.failedAttempts = 0;
       target.lockedUntil = '';
-      target.updatedAt = nowIso();
+      target.updatedAt = now;
 
       destroySessionsForUser(target.empId);
       appendAudit(db, auth.user.empId, auth.user.role, 'RESET_PASSWORD', 'User', target.empId, 'Generated temporary password and forced change');
@@ -6466,19 +6556,39 @@ function buildShiftShrinkageRows(
   return out;
 }
 
-function buildAttendanceRows(
+type StaffCategory = 'CDO' | 'OPS_SUPPORT';
+type StaffCategoryFilter = 'ALL' | StaffCategory;
+
+function getStaffCategory(role: Role): StaffCategory {
+  return role === 'AGENT' ? 'CDO' : 'OPS_SUPPORT';
+}
+
+function getStaffCategoryLabel(cat: StaffCategory): string {
+  return cat === 'CDO' ? 'Customer Delight Officers' : 'Ops Support';
+}
+
+function normalizeStaffCategoryFilter(raw: unknown): StaffCategoryFilter {
+  const val = String(raw || '')
+    .trim()
+    .toUpperCase();
+  if (val === 'CDO') return 'CDO';
+  if (val === 'OPS_SUPPORT' || val === 'OPS') return 'OPS_SUPPORT';
+  return 'ALL';
+}
+
+function normalizeShrinkageCategory(raw: unknown): StaffCategory {
+  const val = String(raw || '')
+    .trim()
+    .toUpperCase();
+  return val === 'OPS_SUPPORT' || val === 'OPS' ? 'OPS_SUPPORT' : 'CDO';
+}
+
+function buildShiftMapForDate(
   db: ReturnType<typeof loadDb>,
-  actor: UserRecord,
   date: string,
-  teamFilter: string,
-  shiftFilter = '',
-  tlFilter = '',
-) {
-  const isViewOnlyOthers = actor.role === 'OTHERS';
-  const activeRoster = findBestRosterForDate(db.rosters, date);
+  includeDrafts = true,
+): Map<string, string> {
   const shiftMap = new Map<string, string>();
-  // Merge shifts across all non-archived rosters covering `date` (lowest status first so higher-status rosters win per employee)
-  // so both Agent rosters and Support Staff rosters (TLs) display their scheduled shift accurately.
   const statusRank: Record<string, number> = {
     DRAFT: 1,
     REVIEW: 2,
@@ -6488,12 +6598,7 @@ function buildAttendanceRows(
   const coveringRosters = db.rosters
     .filter((r) => {
       if (r.status === 'ARCHIVED') return false;
-      if (
-        (actor.role === 'AGENT' || actor.role === 'SUPPORT_STAFF' || isViewOnlyOthers) &&
-        r.status === 'DRAFT'
-      ) {
-        return false;
-      }
+      if (!includeDrafts && r.status === 'DRAFT') return false;
       return getDatesRange(r.startDate, r.days).includes(date);
     })
     .sort(
@@ -6508,6 +6613,22 @@ function buildAttendanceRows(
       }
     }
   }
+  return shiftMap;
+}
+
+function buildAttendanceRows(
+  db: ReturnType<typeof loadDb>,
+  actor: UserRecord,
+  date: string,
+  teamFilter: string,
+  shiftFilter = '',
+  tlFilter = '',
+  categoryFilter: StaffCategoryFilter = 'ALL',
+) {
+  const isViewOnlyOthers = actor.role === 'OTHERS';
+  const activeRoster = findBestRosterForDate(db.rosters, date);
+  const includeDrafts = !(actor.role === 'AGENT' || actor.role === 'SUPPORT_STAFF' || isViewOnlyOthers);
+  const shiftMap = buildShiftMapForDate(db, date, includeDrafts);
 
   const codeMap = new Map(db.shiftCodes.map((c) => [c.code.toUpperCase(), c]));
   const userNameMap = new Map(db.users.map((u) => [u.empId.toUpperCase(), u.name]));
@@ -6530,7 +6651,14 @@ function buildAttendanceRows(
       // Strictly Agents and Team Leads ONLY
       return u.role === 'AGENT' || u.role === 'TL';
     }
-    return u.role === 'AGENT' || u.role === 'TL' || shiftMap.has(u.empId.toUpperCase());
+    return (
+      u.role === 'AGENT' ||
+      u.role === 'TL' ||
+      u.role === 'SUPPORT_STAFF' ||
+      u.role === 'WFM' ||
+      u.role === 'MANAGER' ||
+      shiftMap.has(u.empId.toUpperCase())
+    );
   });
 
   const teams = Array.from(new Set(allActiveStaff.map((u) => u.team).filter(Boolean))).sort();
@@ -6556,7 +6684,7 @@ function buildAttendanceRows(
 
   const normTlFilter = tlFilter.trim().toUpperCase();
 
-  const teamRows = allActiveStaff
+  const allCategoryRows = allActiveStaff
     .filter((u) => !teamFilter || u.team === teamFilter)
     .filter((u) => {
       if (!normTlFilter) return true;
@@ -6581,12 +6709,16 @@ function buildAttendanceRows(
         : !isViewOnlyOthers && u.tlId
           ? userNameMap.get(u.tlId.toUpperCase()) || ''
           : '';
+      const staffCategory = getStaffCategory(u.role);
+      const staffCategoryLabel = getStaffCategoryLabel(staffCategory);
 
       return {
         empId: u.empId,
         name: u.name,
         email: u.email,
         role: u.role,
+        staffCategory,
+        staffCategoryLabel,
         designation: u.designation || getDefaultDesignationForRole(u.role),
         team: u.team,
         tlId: safeTlId,
@@ -6622,7 +6754,18 @@ function buildAttendanceRows(
       return a.team.localeCompare(b.team) || a.name.localeCompare(b.name);
     });
 
-  // Distinct scheduled shifts present for the selected date/team/TL
+  const categoryCounts = {
+    all: allCategoryRows.length,
+    cdo: allCategoryRows.filter((r) => r.staffCategory === 'CDO').length,
+    opsSupport: allCategoryRows.filter((r) => r.staffCategory === 'OPS_SUPPORT').length,
+  };
+
+  const teamRows =
+    categoryFilter === 'ALL'
+      ? allCategoryRows
+      : allCategoryRows.filter((r) => r.staffCategory === categoryFilter);
+
+  // Distinct scheduled shifts present for the selected date/team/TL/category
   const shiftCountMap = new Map<
     string,
     { code: string; label: string; category: 'WORK' | 'WO' | 'LEAVE' | 'COMP_OFF' | 'UNROSTERED'; count: number; start: string }
@@ -6683,7 +6826,17 @@ function buildAttendanceRows(
   const dayShrinkage = computeShrinkageMetrics(workRows, attCodeMap);
   const shiftShrinkage = buildShiftShrinkageRows(rows, codeMap, attCodeMap);
 
-  return { activeRoster, teams, tls, shifts, rows, summary, dayShrinkage, shiftShrinkage };
+  return {
+    activeRoster,
+    teams,
+    tls,
+    shifts,
+    rows,
+    summary,
+    dayShrinkage,
+    shiftShrinkage,
+    categoryCounts,
+  };
 }
 
 app.get('/api/attendance', (req, res) => {
@@ -6699,16 +6852,32 @@ app.get('/api/attendance', (req, res) => {
     return;
   }
 
-  const teamFilter = auth.user.role === 'AGENT' ? '' : String(req.query.team || '').trim();
-  const shiftFilter = auth.user.role === 'AGENT' ? '' : String(req.query.shift || '').trim();
-  const tlFilter = auth.user.role === 'AGENT' ? '' : String(req.query.tl || '').trim();
-  const { activeRoster, teams, tls, shifts, rows, summary, dayShrinkage, shiftShrinkage } = buildAttendanceRows(
+  const isSelfOnly = auth.user.role === 'AGENT' || auth.user.role === 'SUPPORT_STAFF';
+  const teamFilter = isSelfOnly ? '' : String(req.query.team || '').trim();
+  const shiftFilter = isSelfOnly ? '' : String(req.query.shift || '').trim();
+  const tlFilter = isSelfOnly ? '' : String(req.query.tl || '').trim();
+  const staffCategoryFilter: StaffCategoryFilter = isSelfOnly
+    ? 'ALL'
+    : normalizeStaffCategoryFilter(req.query.category);
+
+  const {
+    activeRoster,
+    teams,
+    tls,
+    shifts,
+    rows,
+    summary,
+    dayShrinkage,
+    shiftShrinkage,
+    categoryCounts,
+  } = buildAttendanceRows(
     db,
     auth.user,
     rawDate,
     teamFilter,
     shiftFilter,
     tlFilter,
+    staffCategoryFilter,
   );
 
   res.json({
@@ -6721,6 +6890,8 @@ app.get('/api/attendance', (req, res) => {
       rosterStatus: activeRoster?.status || '',
       canMarkAny: ATTENDANCE_MARK_ROLES.includes(auth.user.role),
       canExport: ATTENDANCE_MARK_ROLES.includes(auth.user.role),
+      staffCategoryFilter,
+      categoryCounts,
       teams,
       tls,
       shifts,
@@ -6777,16 +6948,8 @@ app.post('/api/attendance/mark', async (req, res) => {
         throw new Error('Permission denied: Team Leads can only mark attendance for agents in their own team.');
       }
 
-      const activeRoster = findBestRosterForDate(db.rosters, date);
-      const rosterShift =
-        (activeRoster &&
-          db.rosterShifts.find(
-            (s) =>
-              s.rosterId === activeRoster.rosterId &&
-              s.empId.toUpperCase() === target.empId.toUpperCase() &&
-              s.date === date,
-          )?.shift) ||
-        '';
+      const shiftMap = buildShiftMapForDate(db, date, true);
+      const rosterShift = shiftMap.get(target.empId.toUpperCase()) || '';
 
       const now = nowIso();
       const existing = db.attendance.find(
@@ -6800,7 +6963,7 @@ app.post('/api/attendance/mark', async (req, res) => {
         status,
         checkIn,
         checkOut,
-        rosterShift,
+        rosterShift: rosterShift || existing?.rosterShift || '',
         note,
         markedBy: auth.user.empId,
         markedByRole: auth.user.role,
@@ -6853,15 +7016,7 @@ app.post('/api/attendance/bulk-mark', async (req, res) => {
 
     const result = await withLock(() => {
       const db = loadDb();
-      const activeRoster = findBestRosterForDate(db.rosters, date);
-      const shiftMap = new Map<string, string>();
-      if (activeRoster) {
-        for (const s of db.rosterShifts) {
-          if (s.rosterId === activeRoster.rosterId && s.date === date) {
-            shiftMap.set(s.empId.toUpperCase(), s.shift);
-          }
-        }
-      }
+      const shiftMap = buildShiftMapForDate(db, date, true);
 
       const validCodes = new Set(db.attendanceCodes.map((c) => c.code.toUpperCase()));
       const now = nowIso();
@@ -6870,6 +7025,9 @@ app.post('/api/attendance/bulk-mark', async (req, res) => {
       for (const raw of entries) {
         const empId = String(raw?.empId || '').trim();
         const status = String(raw?.status || '').trim().toUpperCase() as AttendanceStatus;
+        const hasCheckIn = raw && Object.prototype.hasOwnProperty.call(raw, 'checkIn');
+        const hasCheckOut = raw && Object.prototype.hasOwnProperty.call(raw, 'checkOut');
+        const hasNote = raw && Object.prototype.hasOwnProperty.call(raw, 'note');
         const checkIn = String(raw?.checkIn || '').trim();
         const checkOut = String(raw?.checkOut || '').trim();
         const note = String(raw?.note || '').trim().slice(0, 300);
@@ -6896,10 +7054,10 @@ app.post('/api/attendance/bulk-mark', async (req, res) => {
           date,
           empId: target.empId,
           status,
-          checkIn: checkIn || existing?.checkIn || '',
-          checkOut: checkOut || existing?.checkOut || '',
+          checkIn: hasCheckIn ? checkIn : existing?.checkIn || '',
+          checkOut: hasCheckOut ? checkOut : existing?.checkOut || '',
           rosterShift: shiftMap.get(target.empId.toUpperCase()) || existing?.rosterShift || '',
-          note: note !== '' ? note : existing?.note || '',
+          note: hasNote ? note : existing?.note || '',
           markedBy: auth.user.empId,
           markedByRole: auth.user.role,
           markedAt: now,
@@ -6923,7 +7081,7 @@ app.post('/api/attendance/bulk-mark', async (req, res) => {
         `Marked attendance for ${updatedCount} employee(s) on ${date}`,
       );
       saveDb(db);
-      return { date, updatedCount };
+      return { date, updatedCount, markedAt: now };
     });
 
     res.json({ ok: true, data: result });
@@ -6943,6 +7101,8 @@ app.post('/api/attendance/mark-shift', async (req, res) => {
     const shiftCode = String(body.shiftCode || '').trim().toUpperCase();
     const status = String(body.status || '').trim().toUpperCase() as AttendanceStatus;
     const teamFilter = String(body.team || '').trim();
+    const tlFilter = String(body.tl || '').trim();
+    const categoryFilter = normalizeStaffCategoryFilter(body.category);
     const onlyUnmarked = body.onlyUnmarked !== false;
     const checkIn = String(body.checkIn || '').trim();
     const note = String(body.note || '').trim().slice(0, 300);
@@ -6970,7 +7130,15 @@ app.post('/api/attendance/mark-shift', async (req, res) => {
       if (!validCodes.has(status)) {
         throw new Error(`Invalid attendance code "${status}".`);
       }
-      const { rows } = buildAttendanceRows(db, auth.user, date, teamFilter, shiftCode);
+      const { rows } = buildAttendanceRows(
+        db,
+        auth.user,
+        date,
+        teamFilter,
+        shiftCode,
+        tlFilter,
+        categoryFilter,
+      );
       const targets = rows.filter((r) => r.canMark && (!onlyUnmarked || r.status === 'UNMARKED'));
 
       if (targets.length === 0) {
@@ -7012,7 +7180,7 @@ app.post('/api/attendance/mark-shift', async (req, res) => {
         'MARK_SHIFT_ATTENDANCE',
         'Attendance',
         `${date}:${shiftCode}`,
-        `Marked ${updatedCount} employee(s) in shift ${shiftCode} as ${status}${onlyUnmarked ? ' (unmarked only)' : ' (all in shift)'}${teamFilter ? ` [Team: ${teamFilter}]` : ''}`,
+        `Marked ${updatedCount} employee(s) in shift ${shiftCode} as ${status}${onlyUnmarked ? ' (unmarked only)' : ' (all in shift)'}${categoryFilter !== 'ALL' ? ` [${getStaffCategoryLabel(categoryFilter)}]` : ''}${teamFilter ? ` [Team: ${teamFilter}]` : ''}`,
       );
       saveDb(db);
       return { date, shiftCode, updatedCount, skippedCount: rows.length - updatedCount };
@@ -7032,6 +7200,7 @@ function buildShrinkageReport(
   endDate: string,
   teamFilter: string,
   shiftFilter: string,
+  staffCategory: StaffCategory = 'CDO',
 ) {
   const dates = daysBetweenInclusive(startDate, endDate);
   const codeMap = new Map(db.shiftCodes.map((c) => [c.code.toUpperCase(), c]));
@@ -7047,7 +7216,15 @@ function buildShrinkageReport(
   }> = [];
 
   const byDay = dates.map((date) => {
-    const { activeRoster, teams, shifts, rows } = buildAttendanceRows(db, actor, date, teamFilter, shiftFilter);
+    const { activeRoster, teams, shifts, rows } = buildAttendanceRows(
+      db,
+      actor,
+      date,
+      teamFilter,
+      shiftFilter,
+      '',
+      staffCategory,
+    );
     for (const t of teams) allTeamsSet.add(t);
     for (const sh of shifts) {
       if (sh.category === 'WORK' || sh.category === 'UNROSTERED') {
@@ -7098,6 +7275,8 @@ function buildShrinkageReport(
     .map(({ code, label, category }) => ({ code, label, category }));
 
   return {
+    staffCategory,
+    staffCategoryLabel: getStaffCategoryLabel(staffCategory),
     daysCount: dates.length,
     teams: Array.from(allTeamsSet).sort(),
     shifts: shiftsList,
@@ -7129,7 +7308,16 @@ app.get('/api/attendance/shrinkage', (req, res) => {
 
     const teamFilter = String(req.query.team || '').trim();
     const shiftFilter = String(req.query.shift || '').trim();
-    const report = buildShrinkageReport(db, auth.user, rawStart, rawEnd, teamFilter, shiftFilter);
+    const staffCategory = normalizeShrinkageCategory(req.query.category);
+    const report = buildShrinkageReport(
+      db,
+      auth.user,
+      rawStart,
+      rawEnd,
+      teamFilter,
+      shiftFilter,
+      staffCategory,
+    );
 
     res.json({
       ok: true,
@@ -7168,14 +7356,24 @@ app.get('/api/attendance/shrinkage/export', (req, res) => {
 
     const teamFilter = String(req.query.team || '').trim();
     const shiftFilter = String(req.query.shift || '').trim();
-    const report = buildShrinkageReport(db, auth.user, rawStart, rawEnd, teamFilter, shiftFilter);
+    const staffCategory = normalizeShrinkageCategory(req.query.category);
+    const report = buildShrinkageReport(
+      db,
+      auth.user,
+      rawStart,
+      rawEnd,
+      teamFilter,
+      shiftFilter,
+      staffCategory,
+    );
 
     const lines: string[] = [];
-    lines.push(['SECTION', 'DATE_OR_SHIFT', 'LABEL', 'SCHEDULED', 'MARKED', 'UNMARKED', 'PRESENT', 'WFH', 'LATE', 'HALF_DAY', 'ABSENT', 'LEAVE', 'ADHOC_OFF', 'EFFECTIVE_PRESENT', 'UNPLANNED_SHRINKAGE_PCT', 'PLANNED_SHRINKAGE_PCT', 'TOTAL_SHRINKAGE_PCT', 'ATTAINMENT_PCT'].map(csvEscape).join(','));
+    lines.push(['CATEGORY', 'SECTION', 'DATE_OR_SHIFT', 'LABEL', 'SCHEDULED', 'MARKED', 'UNMARKED', 'PRESENT', 'WFH', 'LATE', 'HALF_DAY', 'ABSENT', 'LEAVE', 'ADHOC_OFF', 'EFFECTIVE_PRESENT', 'UNPLANNED_SHRINKAGE_PCT', 'PLANNED_SHRINKAGE_PCT', 'TOTAL_SHRINKAGE_PCT', 'ATTAINMENT_PCT'].map(csvEscape).join(','));
 
     for (const s of report.byShift) {
       lines.push(
         [
+          report.staffCategoryLabel,
           'SHIFT_WISE',
           s.shiftCode,
           s.shiftLabel,
@@ -7203,6 +7401,7 @@ app.get('/api/attendance/shrinkage/export', (req, res) => {
     for (const d of report.byDay) {
       lines.push(
         [
+          report.staffCategoryLabel,
           'DAY_WISE',
           d.date,
           d.rosterTitle || 'All Shifts',
@@ -7228,6 +7427,7 @@ app.get('/api/attendance/shrinkage/export', (req, res) => {
       for (const sh of d.shifts) {
         lines.push(
           [
+            report.staffCategoryLabel,
             'DAY_SHIFT_DETAIL',
             `${d.date} | ${sh.shiftCode}`,
             sh.shiftLabel,
@@ -7253,10 +7453,11 @@ app.get('/api/attendance/shrinkage/export', (req, res) => {
       }
     }
 
+    const catSlug = staffCategory === 'CDO' ? 'cdo' : 'ops-support';
     res.json({
       ok: true,
       data: {
-        filename: `shrinkage-${rawStart}-to-${rawEnd}${teamFilter ? `-${teamFilter.toLowerCase().replace(/\s+/g, '-')}` : ''}.csv`,
+        filename: `shrinkage-${catSlug}-${rawStart}-to-${rawEnd}${teamFilter ? `-${teamFilter.toLowerCase().replace(/\s+/g, '-')}` : ''}.csv`,
         csv: lines.join('\n'),
       },
     });
@@ -7280,15 +7481,26 @@ app.get('/api/attendance/export', (req, res) => {
 
   const teamFilter = String(req.query.team || '').trim();
   const shiftFilter = String(req.query.shift || '').trim();
-  const { rows } = buildAttendanceRows(db, auth.user, rawDate, teamFilter, shiftFilter);
+  const tlFilter = String(req.query.tl || '').trim();
+  const categoryFilter = normalizeStaffCategoryFilter(req.query.category);
+  const { rows } = buildAttendanceRows(
+    db,
+    auth.user,
+    rawDate,
+    teamFilter,
+    shiftFilter,
+    tlFilter,
+    categoryFilter,
+  );
 
   const lines = [
-    ['Date', 'EmpID', 'Name', 'Team', 'Role', 'ScheduledShift', 'AttendanceStatus', 'CheckIn', 'CheckOut', 'Note', 'MarkedBy', 'MarkedAt']
+    ['Date', 'Category', 'EmpID', 'Name', 'Team', 'Role', 'ScheduledShift', 'AttendanceStatus', 'CheckIn', 'CheckOut', 'Note', 'MarkedBy', 'MarkedAt']
       .map(csvEscape)
       .join(','),
     ...rows.map((r) =>
       [
         rawDate,
+        r.staffCategoryLabel,
         r.empId,
         r.name,
         r.team,
@@ -7306,10 +7518,12 @@ app.get('/api/attendance/export', (req, res) => {
     ),
   ];
 
+  const catSuffix =
+    categoryFilter === 'CDO' ? '-cdo' : categoryFilter === 'OPS_SUPPORT' ? '-ops-support' : '';
   res.json({
     ok: true,
     data: {
-      filename: `attendance-${rawDate}${teamFilter ? `-${teamFilter.toLowerCase().replace(/\s+/g, '-')}` : ''}${shiftFilter ? `-${shiftFilter.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : ''}.csv`,
+      filename: `attendance-${rawDate}${catSuffix}${teamFilter ? `-${teamFilter.toLowerCase().replace(/\s+/g, '-')}` : ''}${shiftFilter ? `-${shiftFilter.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : ''}.csv`,
       csv: lines.join('\n'),
     },
   });

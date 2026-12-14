@@ -249,6 +249,13 @@ function doPost(e) {
         joined += String(rows[r][2] || '');
       }
       var db = JSON.parse(joined);
+      var usersSheet = pullSs.getSheetByName('Users');
+      var usersSheetRows = [];
+      if (usersSheet && usersSheet.getLastRow() >= 2 && usersSheet.getLastColumn() >= 1) {
+        usersSheetRows = usersSheet
+          .getRange(1, 1, usersSheet.getLastRow(), usersSheet.getLastColumn())
+          .getDisplayValues();
+      }
       return jsonOut_({
         ok: true,
         empty: false,
@@ -256,7 +263,8 @@ function doPost(e) {
         spreadsheetId: pullSs.getId(),
         spreadsheetName: pullSs.getName(),
         spreadsheetUrl: pullSs.getUrl(),
-        db: db
+        db: db,
+        usersSheetRows: usersSheetRows
       });
     }
 

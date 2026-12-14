@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -62,7 +63,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
   const [editReason, setEditReason] = useState('');
 
   const [workflowModal, setWorkflowModal] = useState<{
-    action: 'DELETE_DRAFT' | 'SEND_BACK' | 'REOPEN' | 'APPROVE_FINAL' | 'ARCHIVE';
+    action: 'DELETE_DRAFT' | 'DELETE_ROSTER' | 'SEND_BACK' | 'REOPEN' | 'APPROVE_FINAL' | 'ARCHIVE';
     title: string;
     description: string;
     requireNote: boolean;
@@ -342,8 +343,12 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
       });
       setWorkflowModal(null);
       setWorkflowNote('');
-      onNotify(`Roster action "${action.replace('_', ' ')}" completed.`);
-      if (action === 'DELETE_DRAFT') {
+      onNotify(
+        action === 'DELETE_ROSTER'
+          ? `Roster "${grid.roster.title}" permanently removed.`
+          : `Roster action "${action.replace(/_/g, ' ')}" completed.`,
+      );
+      if (action === 'DELETE_DRAFT' || action === 'DELETE_ROSTER') {
         onSelectRosterId('');
         await loadListAndGrid('');
       } else {
@@ -592,6 +597,27 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                     Archive
                   </button>
                 </>
+              )}
+
+              {user.role === 'SUPER_ADMIN' && grid.roster.status !== 'DRAFT' && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() =>
+                    setWorkflowModal({
+                      action: 'DELETE_ROSTER',
+                      title: 'Remove Duplicate / Uploaded Roster',
+                      description: `Permanently delete "${grid.roster.title}" (${grid.roster.status}, ${grid.employees.length} staff across ${grid.dates.length} days) along with its shift cells and linked requests. Use this to clean up duplicate uploaded rosters. This action cannot be undone.`,
+                      requireNote: false,
+                      confirmLabel: 'Remove Roster',
+                      danger: true,
+                    })
+                  }
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-300 hover:bg-rose-100 rounded-xl whitespace-nowrap shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Remove Roster
+                </button>
               )}
 
               {canManageDraft && (
@@ -1159,10 +1185,16 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
             </div>
             <div className="p-5 space-y-4">
               <p className="text-xs text-slate-600 leading-relaxed">{workflowModal.description}</p>
-              {(workflowModal.requireNote || workflowModal.action === 'APPROVE_FINAL') && (
+              {(workflowModal.requireNote ||
+                workflowModal.action === 'APPROVE_FINAL' ||
+                workflowModal.action === 'DELETE_ROSTER') && (
                 <div>
                   <label htmlFor="wfNoteInput" className="block text-xs font-semibold text-slate-700 mb-1">
-                    {workflowModal.requireNote ? 'Note / Reason (required)' : 'Manager Note (optional)'}
+                    {workflowModal.requireNote
+                      ? 'Note / Reason (required)'
+                      : workflowModal.action === 'DELETE_ROSTER'
+                        ? 'Removal Reason (optional, e.g. Duplicate Support Staff roster)'
+                        : 'Manager Note (optional)'}
                   </label>
                   <textarea
                     id="wfNoteInput"
@@ -1170,6 +1202,11 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                     value={workflowNote}
                     onChange={(e) => setWorkflowNote(e.target.value)}
                     required={workflowModal.requireNote}
+                    placeholder={
+                      workflowModal.action === 'DELETE_ROSTER'
+                        ? 'e.g. Removing duplicate approved Support Staff roster'
+                        : undefined
+                    }
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
                   />
                 </div>
