@@ -30,6 +30,7 @@ export async function apiRequest<T>(
   const method = options.method || 'GET';
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'RosterDesk',
   };
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
@@ -38,6 +39,7 @@ export async function apiRequest<T>(
   const res = await fetch(path, {
     method,
     headers,
+    credentials: 'same-origin',
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 

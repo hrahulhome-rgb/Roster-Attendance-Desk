@@ -16,10 +16,11 @@ import {
 import { getEffectiveSheetDbConfig } from './sheetConfig.ts';
 import type { PublicUser, Role, UserRecord } from './types.ts';
 
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const DEMO_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_FAILED_ATTEMPTS = 5;
+export const SESSION_COOKIE_NAME = 'vgs_roster_session';
 
 export interface SessionPayload {
   jti: string;
@@ -243,13 +244,97 @@ export function clearDemoSessionRevocations(): void {
   }
 }
 
+function isHttpsRequest(req: Request): boolean {
+  if (req.secure) return true;
+  const proto = String(req.headers['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (proto === 'https') return true;
+  const origin = String(req.headers.origin || '').toLowerCase();
+  return origin.startsWith('https://');
+}
+
+function parseCookie(req: Request, name: string): string | null {
+  const raw = String(req.headers.cookie || '');
+  if (!raw) return null;
+  const pairs = raw.split(';');
+  for (const part of pairs) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) {
+      const val = part.slice(idx + 1).trim();
+      if (!val) return null;
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    }
+  }
+  return null;
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string): void {
+  const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000);
+  const https = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${maxAgeSec}`,
+    https ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (https) {
+    parts.push('Secure');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(req: Request, res: Response): void {
+  const https = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    https ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (https) {
+    parts.push('Secure');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function hasExplicitBearerHeader(req: Request): boolean {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') && header.slice(7).trim().length > 0;
+}
+
+function enforceCookieCsrf(req: Request, res: Response): boolean {
+  if (hasExplicitBearerHeader(req)) return true;
+  const method = String(req.method || 'GET').toUpperCase();
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return true;
+  const xrw = String(req.headers['x-requested-with'] || '').trim();
+  if (xrw !== 'RosterDesk') {
+    res.status(403).json({
+      ok: false,
+      error: 'Missing required request verification header. Please refresh and try again.',
+    });
+    return false;
+  }
+  return true;
+}
+
 export function extractBearerToken(req: Request): string | null {
   const header = req.headers.authorization || '';
   if (header.startsWith('Bearer ')) {
     const t = header.slice(7).trim();
-    return t || null;
+    if (t) return t;
   }
-  return null;
+  return parseCookie(req, SESSION_COOKIE_NAME);
 }
 
 export function inspectBearerSession(req: Request): SessionPayload | null {
@@ -287,6 +372,7 @@ export function requireSuperAdminOrDemoOrigin(
     res.status(401).json({ ok: false, error: 'Authentication required. Please sign in.' });
     return null;
   }
+  if (!enforceCookieCsrf(req, res)) return null;
   const sess = verifySessionToken(token);
   if (!sess) {
     res.status(401).json({ ok: false, error: 'Session expired. Please sign in again.' });
@@ -328,6 +414,7 @@ export function requireAuth(
     res.status(401).json({ ok: false, error: 'Authentication required. Please sign in.' });
     return null;
   }
+  if (!enforceCookieCsrf(req, res)) return null;
 
   const sess = verifySessionToken(token);
   if (!sess) {

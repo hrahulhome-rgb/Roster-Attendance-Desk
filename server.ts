@@ -6,11 +6,13 @@ import {
   bootstrapSuperAdmin,
   changeOwnPassword,
   clearDemoSessionRevocations,
+  clearSessionCookie,
   createDemoSession,
   createSession,
   DEFAULT_NEW_USER_PASSWORD,
   destroySession,
   destroySessionsForUser,
+  extractBearerToken,
   generateTempPassword,
   getEnvAdminPassword,
   hashPassword,
@@ -19,6 +21,7 @@ import {
   needsFirstRunSetup,
   requireAuth,
   requireSuperAdminOrDemoOrigin,
+  setSessionCookie,
 } from './server/auth.ts';
 import {
   addDaysYmd,
@@ -114,6 +117,7 @@ import type {
 
 const PORT = 3000;
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '6mb' }));
 
 // Register the rich isolated Demo DB builder (never touches production DB or Google Sheet)
@@ -1061,6 +1065,7 @@ app.post('/api/auth/bootstrap', async (req, res) => {
       orgName,
       applyToSampleAccounts: applyToSampleAccounts !== false,
     });
+    setSessionCookie(req, res, result.token);
     res.json({ ok: true, data: result });
   } catch (err) {
     res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Bootstrap failed.' });
@@ -1075,6 +1080,7 @@ app.post('/api/auth/login', async (req, res) => {
     }
     const { empId, password } = req.body || {};
     const result = await loginWithPassword(empId, password);
+    setSessionCookie(req, res, result.token);
     res.json({ ok: true, data: result });
   } catch (err) {
     res.status(401).json({ ok: false, error: err instanceof Error ? err.message : 'Login failed.' });
@@ -1082,9 +1088,13 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 app.post('/api/auth/logout', (req, res) => {
-  const authHeader = req.headers.authorization || '';
-  if (authHeader.startsWith('Bearer ')) {
-    destroySession(authHeader.slice(7).trim());
+  const token = extractBearerToken(req);
+  const sess = inspectBearerSession(req);
+  if (token) {
+    destroySession(token);
+  }
+  if (!sess?.isDemo) {
+    clearSessionCookie(req, res);
   }
   res.json({ ok: true, data: { loggedOut: true } });
 });
@@ -1118,6 +1128,9 @@ app.post('/api/auth/change-password', async (req, res) => {
         : refreshedRecord && auth.isDemo && auth.demoOriginEmpId
           ? createDemoSession(refreshedRecord, auth.demoOriginEmpId).token
           : undefined;
+    if (freshToken && !auth.isDemo) {
+      setSessionCookie(req, res, freshToken);
+    }
     res.json({ ok: true, data: { user: updated, token: freshToken } });
   } catch (err) {
     res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Password change failed.' });

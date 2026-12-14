@@ -79,6 +79,7 @@ type NavTab =
 
 export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatusData | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [authLoadError, setAuthLoadError] = useState('');
   const [user, setUser] = useState<PublicUser | null>(null);
   const [mustChangePwd, setMustChangePwd] = useState(false);
@@ -133,15 +134,79 @@ export default function App() {
     }, 4500);
   }, []);
 
-  const loadAuthStatus = useCallback(async () => {
+  const loadAuthStatus = useCallback(async (restoreSession = false) => {
     setAuthLoadError('');
+    if (restoreSession) {
+      setAuthChecking(true);
+    }
     try {
       const st = await apiRequest<AuthStatusData>('/api/auth/status');
       setAuthStatus(st);
+
+      if (restoreSession && !st.needsSetup) {
+        try {
+          const me = await apiRequest<{ user: PublicUser; mustChangePwd: boolean; isDemo?: boolean }>(
+            '/api/auth/me',
+            { silent: true },
+          );
+          if (me?.user) {
+            setUser(me.user);
+            setMustChangePwd(Boolean(me.mustChangePwd));
+            let savedTab = '';
+            try {
+              savedTab = window.sessionStorage.getItem('vgs_active_tab') || '';
+            } catch {
+              // Ignore storage access restrictions
+            }
+            const defaultTab: NavTab =
+              me.user.role === 'OTHERS'
+                ? 'grid'
+                : me.user.role === 'AGENT' || me.user.role === 'SUPPORT_STAFF'
+                  ? 'myroster'
+                  : 'dashboard';
+            const allowedTabs: NavTab[] = [
+              'dashboard',
+              'attendance',
+              'grid',
+              'upload',
+              'requests',
+              'leaveplan',
+              'myroster',
+              'users',
+              'demo',
+              'sheetdb',
+              'settings',
+              'gaskit',
+            ];
+            const restoredTab = allowedTabs.includes(savedTab as NavTab)
+              ? (savedTab as NavTab)
+              : defaultTab;
+            if (me.user.role === 'OTHERS' && restoredTab !== 'grid' && restoredTab !== 'attendance') {
+              setActiveTab('grid');
+            } else if (
+              ['users', 'demo', 'sheetdb', 'settings', 'gaskit'].includes(restoredTab) &&
+              me.user.role !== 'SUPER_ADMIN'
+            ) {
+              setActiveTab(defaultTab);
+            } else {
+              setActiveTab(restoredTab);
+            }
+            if (me.mustChangePwd) {
+              setShowPwdModal(true);
+            }
+          }
+        } catch {
+          // No active session cookie — show login screen cleanly
+        }
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to reach server.';
       setAuthLoadError(msg);
       notify(msg, true);
+    } finally {
+      if (restoreSession) {
+        setAuthChecking(false);
+      }
     }
   }, [notify]);
 
@@ -194,8 +259,17 @@ export default function App() {
   }, [loadAlerts]);
 
   useEffect(() => {
-    loadAuthStatus();
+    loadAuthStatus(true);
   }, [loadAuthStatus]);
+
+  useEffect(() => {
+    if (!user || demoMode) return;
+    try {
+      window.sessionStorage.setItem('vgs_active_tab', activeTab);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [activeTab, user, demoMode]);
 
   const signedInEmpId = user?.empId || '';
   const signedInRole = user?.role || '';
@@ -312,9 +386,9 @@ export default function App() {
           });
         } catch (firstErr) {
           const status = (firstErr as { status?: number })?.status;
-          if (status === 401 && demoMode && realSuperAdminTokenRef.current) {
-            // Retry once with the in-memory Super Admin session token before surfacing an error
-            setAuthToken(realSuperAdminTokenRef.current);
+          if (status === 401 && demoMode) {
+            // Retry once with the real Super Admin session (in-memory token or HttpOnly cookie)
+            setAuthToken(realSuperAdminTokenRef.current || null);
             res = await apiRequest<DemoImpersonateResponse>('/api/demo/impersonate', {
               method: 'POST',
               body: { empId },
@@ -395,8 +469,8 @@ export default function App() {
     setNotifOpen(false);
     setMobileMenuOpen(false);
 
-    if (savedToken && savedUser) {
-      setAuthToken(savedToken);
+    if (savedUser) {
+      setAuthToken(savedToken || null);
       setUser(savedUser);
       setMustChangePwd(false);
       setActiveTab('demo');
@@ -415,6 +489,11 @@ export default function App() {
     } catch {
       // Ignore network errors on logout
     }
+    try {
+      window.sessionStorage.removeItem('vgs_active_tab');
+    } catch {
+      // Ignore storage restrictions
+    }
     realSuperAdminTokenRef.current = null;
     realSuperAdminUserRef.current = null;
     setDemoMode(false);
@@ -428,7 +507,7 @@ export default function App() {
     setShowPwdModal(false);
     setMobileMenuOpen(false);
     notify('Signed out.');
-    loadAuthStatus();
+    loadAuthStatus(false);
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -533,7 +612,7 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
-  if (!authStatus) {
+  if (!authStatus || authChecking) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="surface-3d px-6 py-5 rounded-2xl max-w-md w-full text-center space-y-3">
@@ -547,7 +626,7 @@ export default function App() {
               </p>
               <button
                 type="button"
-                onClick={loadAuthStatus}
+                onClick={() => loadAuthStatus(true)}
                 className="btn-3d-primary px-4 py-2 text-xs font-semibold rounded-xl min-h-[40px]"
               >
                 Retry Connection
