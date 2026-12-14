@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   Briefcase,
   CalendarCheck2,
   CheckCircle2,
@@ -88,7 +89,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [approvalFilter, setApprovalFilter] = useState<
-    'ALL' | 'APPROVERS' | 'SUPPORT_UPLOADERS' | 'LEAVE_APPROVERS' | 'APPROVED_LEAVE_EDITORS'
+    | 'ALL'
+    | 'APPROVERS'
+    | 'SUPPORT_UPLOADERS'
+    | 'LEAVE_APPROVERS'
+    | 'APPROVED_LEAVE_EDITORS'
+    | 'APPROVED_ROSTER_EDITORS'
   >('ALL');
 
   // Add / Edit modal
@@ -106,6 +112,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [formCanApproveLeavePlan, setFormCanApproveLeavePlan] = useState(false);
   const [formLeaveApproveTouched, setFormLeaveApproveTouched] = useState(false);
   const [formCanModifyApprovedLeave, setFormCanModifyApprovedLeave] = useState(false);
+  const [formCanEditApprovedRoster, setFormCanEditApprovedRoster] = useState(false);
+  const [formEditApprovedRosterTouched, setFormEditApprovedRosterTouched] = useState(false);
 
   // Bulk Register (New Users) modal
   const [importModal, setImportModal] = useState(false);
@@ -189,6 +197,11 @@ export const UsersView: React.FC<UsersViewProps> = ({
     [users],
   );
 
+  const approvedRosterEditors = useMemo(
+    () => users.filter((u) => u.status === 'ACTIVE' && u.canEditApprovedRoster),
+    [users],
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
@@ -198,6 +211,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
       if (approvalFilter === 'SUPPORT_UPLOADERS' && !u.canUploadSupportRoster) return false;
       if (approvalFilter === 'LEAVE_APPROVERS' && !u.canApproveLeavePlan) return false;
       if (approvalFilter === 'APPROVED_LEAVE_EDITORS' && !u.canModifyApprovedLeave) return false;
+      if (approvalFilter === 'APPROVED_ROSTER_EDITORS' && !u.canEditApprovedRoster) return false;
       if (
         q &&
         !`${u.empId} ${u.name} ${u.email} ${u.team} ${u.designation || ''} ${roleLabel(u.role)}`
@@ -224,6 +238,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
     setFormCanApproveLeavePlan(false);
     setFormLeaveApproveTouched(false);
     setFormCanModifyApprovedLeave(false);
+    setFormCanEditApprovedRoster(false);
+    setFormEditApprovedRosterTouched(false);
     setEditModal({ mode: 'CREATE' });
   };
 
@@ -241,6 +257,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
     setFormCanApproveLeavePlan(Boolean(u.canApproveLeavePlan));
     setFormLeaveApproveTouched(true);
     setFormCanModifyApprovedLeave(Boolean(u.canModifyApprovedLeave));
+    setFormCanEditApprovedRoster(Boolean(u.canEditApprovedRoster));
+    setFormEditApprovedRosterTouched(true);
     setEditModal({ mode: 'EDIT', user: u });
   };
 
@@ -264,6 +282,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
             canUploadSupportRoster: formCanUploadSupportRoster,
             canApproveLeavePlan: formCanApproveLeavePlan,
             canModifyApprovedLeave: formCanModifyApprovedLeave,
+            canEditApprovedRoster: formCanEditApprovedRoster,
           },
         });
         setEditModal(null);
@@ -288,6 +307,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
             canUploadSupportRoster: formCanUploadSupportRoster,
             canApproveLeavePlan: formCanApproveLeavePlan,
             canModifyApprovedLeave: formCanModifyApprovedLeave,
+            canEditApprovedRoster: formCanEditApprovedRoster,
           },
         });
         if (updated.empId.toUpperCase() === currentUser.empId.toUpperCase()) {
@@ -414,6 +434,36 @@ export const UsersView: React.FC<UsersViewProps> = ({
     } catch (err) {
       onNotify(
         err instanceof Error ? err.message : 'Failed to update Approved Leave modification access.',
+        true,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleApprovedRosterEdit = async (u: PublicUser) => {
+    const nextGrant = !u.canEditApprovedRoster;
+    setBusy(true);
+    try {
+      const updated = await apiRequest<PublicUser>(
+        `/api/users/${encodeURIComponent(u.empId)}/approved-roster-access`,
+        {
+          method: 'PATCH',
+          body: { canEditApprovedRoster: nextGrant },
+        },
+      );
+      if (updated.empId.toUpperCase() === currentUser.empId.toUpperCase()) {
+        onCurrentUserUpdated?.(updated);
+      }
+      onNotify(
+        nextGrant
+          ? `Granted Real-Time Approved Roster Edit access to ${u.name} (${u.empId}).`
+          : `Revoked Real-Time Approved Roster Edit access from ${u.name} (${u.empId}).`,
+      );
+      await loadUsers();
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Failed to update Real-Time Approved Roster Edit access.',
         true,
       );
     } finally {
@@ -780,7 +830,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     | 'APPROVERS'
                     | 'SUPPORT_UPLOADERS'
                     | 'LEAVE_APPROVERS'
-                    | 'APPROVED_LEAVE_EDITORS',
+                    | 'APPROVED_LEAVE_EDITORS'
+                    | 'APPROVED_ROSTER_EDITORS',
                 )
               }
               className="col-span-2 sm:col-span-1 px-3 py-2 text-xs font-medium border border-slate-300/80 rounded-xl bg-white shadow-xs min-h-[44px] sm:min-h-[38px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -795,6 +846,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
               </option>
               <option value="APPROVED_LEAVE_EDITORS">
                 Approved Leave Editors ({approvedLeaveEditors.length})
+              </option>
+              <option value="APPROVED_ROSTER_EDITORS">
+                Real-Time Roster Editors ({approvedRosterEditors.length})
               </option>
             </select>
           </div>
@@ -1014,6 +1068,51 @@ export const UsersView: React.FC<UsersViewProps> = ({
             </button>
           </div>
         </section>
+
+        <section className="surface-3d rounded-2xl p-4 sm:px-5 border border-slate-200/90 bg-slate-50/85 lg:col-span-2">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-white border border-slate-300/80 flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                <ArrowLeftRight className="w-4 h-4 text-sky-700" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs font-bold text-slate-900">
+                  Real-Time Approved Roster Editors ({approvedRosterEditors.length})
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Super Admin always has real-time shift update &amp; swap access on approved rosters and can grant or
+                  revoke this right for any other active user login.
+                </p>
+                <div className="text-xs text-slate-700 pt-0.5 break-words">
+                  {approvedRosterEditors.length > 0 ? (
+                    <span>
+                      <span className="font-semibold text-slate-800">Active: </span>
+                      {approvedRosterEditors.map((u) => `${u.name} (${u.empId})`).join(', ')}
+                    </span>
+                  ) : (
+                    <span className="text-amber-800 font-medium">
+                      Only Super Admin currently holds Real-Time Approved Roster Edit access.
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setApprovalFilter((prev) =>
+                  prev === 'APPROVED_ROSTER_EDITORS' ? 'ALL' : 'APPROVED_ROSTER_EDITORS',
+                )
+              }
+              className="btn-3d-secondary px-3 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 min-h-[38px]"
+            >
+              {approvalFilter === 'APPROVED_ROSTER_EDITORS'
+                ? 'Show All'
+                : `Filter (${approvedRosterEditors.length})`}
+            </button>
+          </div>
+        </section>
       </div>
 
       {/* Directory List / Table */}
@@ -1086,6 +1185,13 @@ export const UsersView: React.FC<UsersViewProps> = ({
                         Approved Leave Changes:{' '}
                         <strong className={u.canModifyApprovedLeave ? 'text-rose-700' : 'text-slate-500'}>
                           {u.canModifyApprovedLeave ? 'Granted' : 'No'}
+                        </strong>
+                      </span>
+                      <span className="text-slate-300">·</span>
+                      <span>
+                        Real-Time Roster Edit:{' '}
+                        <strong className={u.canEditApprovedRoster ? 'text-sky-700' : 'text-slate-500'}>
+                          {u.canEditApprovedRoster ? 'Granted' : 'No'}
                         </strong>
                       </span>
                     </div>
@@ -1177,6 +1283,26 @@ export const UsersView: React.FC<UsersViewProps> = ({
                                   : 'Grant Approved Leave Edit'}
                               </button>
                             )}
+                            {u.role === 'SUPER_ADMIN' ? (
+                              <div className="w-full sm:col-span-2 py-2 px-3 text-xs font-semibold rounded-xl border border-sky-200 bg-sky-50/70 text-sky-800 flex items-center justify-center min-h-[40px]">
+                                Real-Time Roster Edit · Always On
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleToggleApprovedRosterEdit(u)}
+                                className={`w-full sm:col-span-2 py-2 px-3 text-xs font-semibold rounded-xl border min-h-[40px] ${
+                                  u.canEditApprovedRoster
+                                    ? 'text-sky-800 bg-sky-50 border-sky-300 hover:bg-sky-100'
+                                    : 'text-slate-700 bg-white border-slate-300 hover:bg-slate-50'
+                                }`}
+                              >
+                                {u.canEditApprovedRoster
+                                  ? 'Revoke Real-Time Roster Edit'
+                                  : 'Grant Real-Time Roster Edit'}
+                              </button>
+                            )}
                           </div>
                         )}
                         <div className="grid grid-cols-3 gap-2">
@@ -1223,7 +1349,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
 
             {/* Desktop Table */}
             <div className="hidden lg:block overflow-x-auto roster-scroll bg-white">
-              <table className="w-full min-w-[1440px] text-left text-xs border-collapse">
+              <table className="w-full min-w-[1620px] text-left text-xs border-collapse">
                 <thead className="bg-slate-100 text-slate-700 border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-3 font-semibold">EmpID</th>
@@ -1236,6 +1362,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     <th className="px-4 py-3 font-semibold">Support Roster Upload</th>
                     <th className="px-4 py-3 font-semibold">Leave Plan Approval</th>
                     <th className="px-4 py-3 font-semibold">Approved Leave Changes</th>
+                    <th className="px-4 py-3 font-semibold">Real-Time Roster Edit</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
                     {isSuperAdmin && <th className="px-4 py-3 font-semibold text-right">Actions</th>}
                   </tr>
@@ -1451,6 +1578,51 @@ export const UsersView: React.FC<UsersViewProps> = ({
                             </span>
                           )}
                         </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          {u.role === 'OTHERS' ? (
+                            <span className="text-[11px] font-medium text-slate-400">View-Only</span>
+                          ) : isSuperAdmin ? (
+                            u.role === 'SUPER_ADMIN' ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-sky-50/70 border-sky-200 text-sky-800 text-[11px] font-semibold">
+                                <ArrowLeftRight className="w-3.5 h-3.5 text-sky-700" />
+                                Always Enabled
+                              </span>
+                            ) : u.status === 'ACTIVE' ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleToggleApprovedRosterEdit(u)}
+                                title={
+                                  u.canEditApprovedRoster
+                                    ? 'Click to revoke real-time approved roster shift update & swap access'
+                                    : 'Click to grant real-time approved roster shift update & swap access'
+                                }
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                                  u.canEditApprovedRoster
+                                    ? 'bg-sky-50 border-sky-300 text-sky-800 hover:bg-sky-100'
+                                    : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                                }`}
+                              >
+                                <ArrowLeftRight
+                                  className={`w-3.5 h-3.5 ${
+                                    u.canEditApprovedRoster ? 'text-sky-700' : 'text-slate-400'
+                                  }`}
+                                />
+                                {u.canEditApprovedRoster ? 'Granted · Revoke' : 'Grant Access'}
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Inactive</span>
+                            )
+                          ) : (
+                            <span
+                              className={`text-xs font-semibold ${
+                                u.canEditApprovedRoster ? 'text-sky-700' : 'text-slate-400'
+                              }`}
+                            >
+                              {u.canEditApprovedRoster ? 'Allowed' : '—'}
+                            </span>
+                          )}
+                        </td>
                         <td className="px-4 py-3.5">
                           <span className={`font-mono font-bold ${statusTextColor(u.status)}`}>{u.status}</span>
                           {u.mustChangePwd && (
@@ -1566,6 +1738,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                         setFormCanUploadSupportRoster(false);
                         setFormCanApproveLeavePlan(false);
                         setFormCanModifyApprovedLeave(false);
+                        setFormCanEditApprovedRoster(false);
                         return;
                       }
                       if (editModal.mode === 'CREATE' && !formSupportRosterTouched) {
@@ -1573,6 +1746,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
                       }
                       if (editModal.mode === 'CREATE' && !formLeaveApproveTouched) {
                         setFormCanApproveLeavePlan(nextRole === 'MANAGER' || nextRole === 'SUPER_ADMIN');
+                      }
+                      if (editModal.mode === 'CREATE' && !formEditApprovedRosterTouched) {
+                        setFormCanEditApprovedRoster(nextRole === 'MANAGER' || nextRole === 'SUPER_ADMIN');
                       }
                     }}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white disabled:bg-slate-100 min-h-[42px]"
@@ -1749,6 +1925,28 @@ export const UsersView: React.FC<UsersViewProps> = ({
                       <div className="text-[11px] text-slate-500 mt-0.5">
                         Allows this specific user to withdraw/cancel or modify leaves after they have already been
                         approved. Controlled exclusively by Super Admin.
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/90 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editModal.user?.role === 'SUPER_ADMIN' ? true : formCanEditApprovedRoster}
+                      disabled={editModal.user?.role === 'SUPER_ADMIN'}
+                      onChange={(e) => {
+                        setFormEditApprovedRosterTouched(true);
+                        setFormCanEditApprovedRoster(e.target.checked);
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-sky-700 shrink-0"
+                    />
+                    <div className="text-xs">
+                      <div className="font-semibold text-slate-900">
+                        Grant Real-Time Approved Roster Edit Access (Direct Shift Updates &amp; Swaps)
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Allows this specific user to update or swap shifts directly on approved rosters for real-time
+                        changes with full audit logging. Controlled exclusively by Super Admin.
                       </div>
                     </div>
                   </label>

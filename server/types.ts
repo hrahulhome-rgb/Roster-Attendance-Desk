@@ -59,6 +59,7 @@ export interface UserRecord {
   canUploadSupportRoster?: boolean;
   canApproveLeavePlan?: boolean;
   canModifyApprovedLeave?: boolean;
+  canEditApprovedRoster?: boolean;
   passwordHash: string;
   salt: string;
   passwordUpdatedAt?: string;
@@ -77,11 +78,13 @@ export type PublicUser = Omit<
   | 'canUploadSupportRoster'
   | 'canApproveLeavePlan'
   | 'canModifyApprovedLeave'
+  | 'canEditApprovedRoster'
 > & {
   canFinalApprove: boolean;
   canUploadSupportRoster: boolean;
   canApproveLeavePlan: boolean;
   canModifyApprovedLeave: boolean;
+  canEditApprovedRoster: boolean;
 };
 
 export interface TlConfirmationRecord {
@@ -205,6 +208,7 @@ export type UserAlertEvent =
   | 'SUPPORT_ROSTER_ACCESS_CHANGED'
   | 'LEAVE_APPROVAL_ACCESS_CHANGED'
   | 'APPROVED_LEAVE_ACCESS_CHANGED'
+  | 'APPROVED_ROSTER_ACCESS_CHANGED'
   | 'LEAVE_PLAN_SUBMITTED'
   | 'LEAVE_PLAN_TL_APPROVED'
   | 'LEAVE_PLAN_DECIDED'

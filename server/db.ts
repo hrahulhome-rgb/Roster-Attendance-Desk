@@ -191,6 +191,7 @@ function buildDefaultSeed(): DatabaseSchema {
       canUploadSupportRoster: true,
       canApproveLeavePlan: true,
       canModifyApprovedLeave: true,
+      canEditApprovedRoster: true,
       passwordHash: saCreds.hash,
       salt: saCreds.salt,
       mustChangePwd: false,
@@ -351,6 +352,10 @@ export function loadProductionDb(options?: { skipSheetSync?: boolean }): Databas
         }
         if (typeof u.canModifyApprovedLeave !== 'boolean') {
           u.canModifyApprovedLeave = u.role === 'SUPER_ADMIN';
+          migrated = true;
+        }
+        if (typeof u.canEditApprovedRoster !== 'boolean') {
+          u.canEditApprovedRoster = u.role === 'SUPER_ADMIN' || u.role === 'MANAGER';
           migrated = true;
         }
       }
@@ -540,6 +545,9 @@ export function toPublicUser(u: UserRecord): PublicUser {
     canModifyApprovedLeave: isViewOnly
       ? false
       : Boolean(pub.canModifyApprovedLeave) || pub.role === 'SUPER_ADMIN',
+    canEditApprovedRoster: isViewOnly
+      ? false
+      : Boolean(pub.canEditApprovedRoster) || pub.role === 'SUPER_ADMIN',
   };
 }
 

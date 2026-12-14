@@ -77,13 +77,14 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
   // Team Lead Confirm Roster as Final modal
   const [tlConfirmModal, setTlConfirmModal] = useState(false);
 
-  // Operations Manager Direct Shift Update / Swap modal
+  // Real-Time Direct Shift Update / Swap modal
   const [managerShiftModal, setManagerShiftModal] = useState<{
     mode: 'UPDATE' | 'SWAP';
     empId: string;
     peerEmpId: string;
     date: string;
     newShift: string;
+    customShift: string;
     reason: string;
   } | null>(null);
 
@@ -126,6 +127,31 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [grid]);
+
+  const editableShiftOptions = useMemo(() => {
+    if (!grid) return [] as Array<{ code: string; label: string }>;
+    const seen = new Set<string>();
+    const options: Array<{ code: string; label: string }> = [];
+    for (const sc of grid.shiftCodes) {
+      const key = sc.code.trim().toUpperCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      options.push({ code: sc.code, label: sc.label });
+    }
+    for (const sh of availableShifts) {
+      const key = sh.trim().toUpperCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      options.push({ code: sh, label: 'Roster Shift' });
+    }
+    return options;
+  }, [grid, availableShifts]);
+
+  const pickDifferentShift = (currentShift?: string): string => {
+    const curNorm = String(currentShift || '').trim().toUpperCase();
+    const diff = editableShiftOptions.find((o) => o.code.trim().toUpperCase() !== curNorm);
+    return diff?.code || editableShiftOptions[0]?.code || 'WO';
+  };
 
   const reportingTls = useMemo(() => {
     if (!grid) return [];
@@ -183,6 +209,8 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
 
   const isViewOnlyOthers = user.role === 'OTHERS';
   const isManager = user.role === 'MANAGER';
+  const hasRealTimeRosterEdit =
+    !isViewOnlyOthers && (user.role === 'SUPER_ADMIN' || Boolean(user.canEditApprovedRoster));
   const windowState = grid?.windowState;
   const windowExpired = Boolean(windowState?.windowExpired);
   const canRaiseNow = !isViewOnlyOthers && Boolean(windowState?.canRaiseRequests);
@@ -191,10 +219,11 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
     !windowExpired &&
     (grid?.roster.status === 'DRAFT' || grid?.roster.status === 'REVIEW') &&
     ['SUPER_ADMIN', 'WFM'].includes(user.role);
-  const canManagerDirectEdit = Boolean(grid) && isManager && grid?.roster.status !== 'ARCHIVED';
+  const canManagerDirectEdit =
+    Boolean(grid) && hasRealTimeRosterEdit && grid?.roster.status !== 'ARCHIVED';
 
   const openManagerShiftModal = (mode: 'UPDATE' | 'SWAP', preEmpId?: string, preDate?: string) => {
-    if (!grid || !isManager) return;
+    if (!grid || !hasRealTimeRosterEdit) return;
     const defaultEmp = preEmpId || grid.employees[0]?.empId || '';
     const defaultPeer =
       grid.employees.find((e) => e.empId.toUpperCase() !== defaultEmp.toUpperCase())?.empId || '';
@@ -205,7 +234,8 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
       empId: defaultEmp,
       peerEmpId: defaultPeer,
       date: defaultDate,
-      newShift: curCell?.shift || grid.shiftCodes[0]?.code || '09:00-18:00',
+      newShift: pickDifferentShift(curCell?.shift),
+      customShift: '',
       reason: '',
     });
   };
@@ -213,21 +243,27 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
   const handleCellClick = (emp: PublicUser, date: string, currentShift: string) => {
     if (!grid) return;
 
-    // Operations Manager: can directly update or swap shifts at any time (including post-48h / finalized)
+    // Operations Manager with real-time edit rights: directly update or swap shifts on any non-archived roster
+    if (isManager && canManagerDirectEdit) {
+      openManagerShiftModal('UPDATE', emp.empId, date);
+      return;
+    }
+
+    // WFM / Super Admin on tentative DRAFT/REVIEW rosters within review window: tentative cell edit
+    if (canEditTentativeCells) {
+      setEditModal({ empId: emp.empId, empName: emp.name, date, currentShift });
+      setEditShift(pickDifferentShift(currentShift));
+      setEditReason('');
+      return;
+    }
+
+    // Super Admin or any user granted Real-Time Approved Roster Edit access: directly edit/swap approved & non-archived rosters
     if (canManagerDirectEdit) {
       openManagerShiftModal('UPDATE', emp.empId, date);
       return;
     }
 
-    // WFM / Super Admin: update tentative cells within the 48h window (triggers update alerts/popups)
-    if (canEditTentativeCells) {
-      setEditModal({ empId: emp.empId, empName: emp.name, date, currentShift });
-      setEditShift(currentShift);
-      setEditReason('');
-      return;
-    }
-
-    // Team Lead: raise request ONLY within the strict 48h window and before confirming as final
+    // Team Lead: raise request ONLY within the strict review window and before confirming as final
     if (grid.roster.status === 'REVIEW' && user.role === 'TL') {
       if (!canRaiseNow) {
         onNotify(windowState?.raiseBlockReason || 'Change requests are closed for this roster.', true);
@@ -294,6 +330,16 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
   const handleManagerShiftSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!grid || !managerShiftModal) return;
+    const resolvedNewShift =
+      managerShiftModal.newShift === '__CUSTOM__'
+        ? managerShiftModal.customShift.trim()
+        : managerShiftModal.newShift.trim();
+
+    if (managerShiftModal.mode === 'UPDATE' && !resolvedNewShift) {
+      onNotify('Enter or select a new shift code.', true);
+      return;
+    }
+
     setBusyAction(true);
     try {
       if (managerShiftModal.mode === 'UPDATE') {
@@ -302,12 +348,12 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
           body: {
             empId: managerShiftModal.empId,
             date: managerShiftModal.date,
-            newShift: managerShiftModal.newShift,
+            newShift: resolvedNewShift,
             reason: managerShiftModal.reason,
           },
         });
         onNotify(
-          `Operations Manager updated ${managerShiftModal.empId} on ${managerShiftModal.date} to ${managerShiftModal.newShift}.`,
+          `Updated ${managerShiftModal.empId} on ${managerShiftModal.date} to ${resolvedNewShift} in real time.`,
         );
       } else {
         await apiRequest(`/api/rosters/${encodeURIComponent(grid.roster.rosterId)}/manager-shift-swap`, {
@@ -320,7 +366,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
           },
         });
         onNotify(
-          `Operations Manager swapped shifts on ${managerShiftModal.date} between ${managerShiftModal.empId} and ${managerShiftModal.peerEmpId}.`,
+          `Swapped shifts on ${managerShiftModal.date} between ${managerShiftModal.empId} and ${managerShiftModal.peerEmpId} in real time.`,
         );
       }
       setManagerShiftModal(null);
@@ -503,11 +549,11 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                 <button
                   type="button"
                   disabled={busyAction}
-                  onClick={() => openManagerShiftModal('SWAP')}
+                  onClick={() => openManagerShiftModal('UPDATE')}
                   className="btn-3d-primary min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5" />
-                  Swap / Update Shift
+                  Real-Time Shift Edit / Swap
                 </button>
               )}
 
@@ -644,7 +690,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
           )}
         </div>
 
-        {user.role === 'SUPPORT_STAFF' && !user.canFinalApprove && (
+        {user.role === 'SUPPORT_STAFF' && !user.canFinalApprove && !user.canEditApprovedRoster && (
           <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2 text-xs text-teal-900">
             <strong className="font-semibold">Support Staff View:</strong> Showing your own roster,
             Support Staff shifts, and your reporting manager&apos;s agents&apos; shifts.
@@ -832,8 +878,8 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                           : 'Roster Finalized'}
                       </strong>{' '}
                       · Change requests are locked.{' '}
-                      {isManager
-                        ? 'As Operations Manager, click any shift cell or use Swap / Update Shift to modify agent schedules.'
+                      {hasRealTimeRosterEdit
+                        ? 'You have Real-Time Roster Edit access — click any shift cell or use Real-Time Shift Edit / Swap above to make immediate updates or swaps.'
                         : 'The locked roster is considered as the Final roster.'}
                     </span>
                   ) : (
@@ -1131,7 +1177,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                   onChange={(e) => setEditShift(e.target.value)}
                   className="w-full min-h-[44px] px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl bg-white"
                 >
-                  {grid.shiftCodes.map((sc) => (
+                  {editableShiftOptions.map((sc) => (
                     <option key={sc.code} value={sc.code}>
                       {sc.code} — {sc.label}
                     </option>
@@ -1299,7 +1345,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
         </div>
       )}
 
-      {/* Operations Manager Direct Shift Update / Swap Modal */}
+      {/* Real-Time Direct Shift Update / Swap Modal */}
       {managerShiftModal && grid && (() => {
         const cellA = grid.cells[`${managerShiftModal.empId.toUpperCase()}|${managerShiftModal.date}`];
         const cellB = grid.cells[`${managerShiftModal.peerEmpId.toUpperCase()}|${managerShiftModal.date}`];
@@ -1311,8 +1357,10 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
             <div className="surface-3d rounded-2xl w-full max-w-lg overflow-hidden border border-slate-300">
               <div className="px-5 py-4 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Operations Manager — Shift Adjustment</h3>
-                  <p className="text-[11px] text-slate-500">{grid.roster.title}</p>
+                  <h3 className="text-sm font-bold text-slate-900">Real-Time Roster Shift Adjustment</h3>
+                  <p className="text-[11px] text-slate-500">
+                    {grid.roster.title} · {grid.roster.status}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -1336,7 +1384,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Update Agent Shift
+                    Update Shift
                   </button>
                   <button
                     type="button"
@@ -1347,7 +1395,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Swap Two Agents
+                    Swap Two Shifts
                   </button>
                 </div>
 
@@ -1362,10 +1410,17 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                       onChange={(e) => {
                         const dt = e.target.value;
                         const nextCell = grid.cells[`${managerShiftModal.empId.toUpperCase()}|${dt}`];
+                        const keepOrPick =
+                          managerShiftModal.newShift === '__CUSTOM__'
+                            ? '__CUSTOM__'
+                            : String(nextCell?.shift || '').trim().toUpperCase() ===
+                                managerShiftModal.newShift.trim().toUpperCase()
+                              ? pickDifferentShift(nextCell?.shift)
+                              : managerShiftModal.newShift;
                         setManagerShiftModal({
                           ...managerShiftModal,
                           date: dt,
-                          newShift: nextCell?.shift || managerShiftModal.newShift,
+                          newShift: keepOrPick,
                         });
                       }}
                       className="w-full min-h-[42px] px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl bg-white"
@@ -1380,7 +1435,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
 
                   <div>
                     <label htmlFor="mgrAdjEmp1" className="block text-xs font-semibold text-slate-700 mb-1">
-                      {managerShiftModal.mode === 'SWAP' ? 'First Agent' : 'Agent'}
+                      {managerShiftModal.mode === 'SWAP' ? 'First Employee' : 'Employee'}
                     </label>
                     <select
                       id="mgrAdjEmp1"
@@ -1392,11 +1447,18 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                           managerShiftModal.peerEmpId.toUpperCase() === eid.toUpperCase()
                             ? grid.employees.find((emp) => emp.empId.toUpperCase() !== eid.toUpperCase())?.empId || ''
                             : managerShiftModal.peerEmpId;
+                        const keepOrPick =
+                          managerShiftModal.newShift === '__CUSTOM__'
+                            ? '__CUSTOM__'
+                            : String(nextCell?.shift || '').trim().toUpperCase() ===
+                                managerShiftModal.newShift.trim().toUpperCase()
+                              ? pickDifferentShift(nextCell?.shift)
+                              : managerShiftModal.newShift;
                         setManagerShiftModal({
                           ...managerShiftModal,
                           empId: eid,
                           peerEmpId: nextPeer,
-                          newShift: nextCell?.shift || managerShiftModal.newShift,
+                          newShift: keepOrPick,
                         });
                       }}
                       className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
@@ -1411,28 +1473,71 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                 </div>
 
                 {managerShiftModal.mode === 'UPDATE' ? (
-                  <div>
-                    <label htmlFor="mgrAdjNewShift" className="block text-xs font-semibold text-slate-700 mb-1">
-                      New Shift Code (Current: <span className="font-mono">{cellA?.shift || '—'}</span>)
-                    </label>
-                    <select
-                      id="mgrAdjNewShift"
-                      value={managerShiftModal.newShift}
-                      onChange={(e) => setManagerShiftModal({ ...managerShiftModal, newShift: e.target.value })}
-                      className="w-full min-h-[42px] px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl bg-white"
-                    >
-                      {grid.shiftCodes.map((sc) => (
-                        <option key={sc.code} value={sc.code}>
-                          {sc.code} — {sc.label}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="space-y-2">
+                    <div>
+                      <label htmlFor="mgrAdjNewShift" className="block text-xs font-semibold text-slate-700 mb-1">
+                        New Shift Code (Current: <span className="font-mono">{cellA?.shift || '—'}</span>)
+                      </label>
+                      <select
+                        id="mgrAdjNewShift"
+                        value={managerShiftModal.newShift}
+                        onChange={(e) =>
+                          setManagerShiftModal({ ...managerShiftModal, newShift: e.target.value })
+                        }
+                        className="w-full min-h-[42px] px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl bg-white"
+                      >
+                        {editableShiftOptions.map((sc) => (
+                          <option key={sc.code} value={sc.code}>
+                            {sc.code} — {sc.label}
+                            {cellA?.shift && cellA.shift.trim().toUpperCase() === sc.code.trim().toUpperCase()
+                              ? ' (Current)'
+                              : ''}
+                          </option>
+                        ))}
+                        <option value="__CUSTOM__">Custom Shift Timing (HH:mm-HH:mm)...</option>
+                      </select>
+                    </div>
+                    {managerShiftModal.newShift === '__CUSTOM__' && (
+                      <div>
+                        <label htmlFor="mgrAdjCustomShift" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Enter Custom Shift Timing (24-hour HH:mm-HH:mm)
+                        </label>
+                        <input
+                          id="mgrAdjCustomShift"
+                          type="text"
+                          required
+                          value={managerShiftModal.customShift}
+                          onChange={(e) =>
+                            setManagerShiftModal({ ...managerShiftModal, customShift: e.target.value })
+                          }
+                          placeholder="e.g. 21:00-06:00 or 10:30-19:30"
+                          className="w-full min-h-[42px] px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl bg-white"
+                        />
+                      </div>
+                    )}
+                    {(() => {
+                      const effectiveNew =
+                        managerShiftModal.newShift === '__CUSTOM__'
+                          ? managerShiftModal.customShift.trim()
+                          : managerShiftModal.newShift.trim();
+                      const isSameAsCurrent =
+                        Boolean(effectiveNew) &&
+                        Boolean(cellA?.shift) &&
+                        effectiveNew.toUpperCase() === String(cellA?.shift || '').trim().toUpperCase();
+                      return isSameAsCurrent ? (
+                        <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                          {empAObj?.name || managerShiftModal.empId} already has{' '}
+                          <span className="font-mono font-bold">{cellA?.shift}</span> on {managerShiftModal.date}. Choose
+                          a different shift to apply an update.
+                        </p>
+                      ) : null;
+                    })()}
                   </div>
                 ) : (
                   <>
                     <div>
                       <label htmlFor="mgrAdjEmp2" className="block text-xs font-semibold text-slate-700 mb-1">
-                        Second Agent (Swap Partner)
+                        Second Employee (Swap Partner)
                       </label>
                       <select
                         id="mgrAdjEmp2"
@@ -1468,7 +1573,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
 
                 <div>
                   <label htmlFor="mgrAdjReason" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Operations Manager Reason (required — logged in audit trail)
+                    Audit Reason (required — logged in audit trail)
                   </label>
                   <input
                     id="mgrAdjReason"
@@ -1476,7 +1581,7 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                     required
                     value={managerShiftModal.reason}
                     onChange={(e) => setManagerShiftModal({ ...managerShiftModal, reason: e.target.value })}
-                    placeholder="e.g. Post-finalization queue coverage adjustment"
+                    placeholder="e.g. Real-time queue coverage adjustment"
                     className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
                   />
                 </div>
@@ -1491,7 +1596,21 @@ export const RosterGridView: React.FC<RosterGridViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={busyAction || !managerShiftModal.reason.trim()}
+                    disabled={
+                      busyAction ||
+                      !managerShiftModal.reason.trim() ||
+                      (managerShiftModal.mode === 'UPDATE' &&
+                        (() => {
+                          const eff =
+                            managerShiftModal.newShift === '__CUSTOM__'
+                              ? managerShiftModal.customShift.trim()
+                              : managerShiftModal.newShift.trim();
+                          return (
+                            !eff ||
+                            eff.toUpperCase() === String(cellA?.shift || '').trim().toUpperCase()
+                          );
+                        })())
+                    }
                     className="btn-3d-primary min-h-[40px] px-4 py-2 text-xs font-semibold disabled:opacity-50 rounded-xl"
                   >
                     {busyAction

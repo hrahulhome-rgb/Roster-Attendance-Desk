@@ -36,6 +36,7 @@ export interface PublicUser {
   canUploadSupportRoster: boolean;
   canApproveLeavePlan: boolean;
   canModifyApprovedLeave: boolean;
+  canEditApprovedRoster: boolean;
   mustChangePwd: boolean;
   failedAttempts: number;
   lockedUntil: string;
@@ -206,7 +207,11 @@ export interface UserAlertItem {
     | 'ROSTER_REVIEW_CLOSED'
     | 'ROSTER_FINALIZED'
     | 'MANAGER_SHIFT_CHANGED'
-    | 'APPROVAL_ACCESS_CHANGED';
+    | 'APPROVAL_ACCESS_CHANGED'
+    | 'SUPPORT_ROSTER_ACCESS_CHANGED'
+    | 'LEAVE_APPROVAL_ACCESS_CHANGED'
+    | 'APPROVED_LEAVE_ACCESS_CHANGED'
+    | 'APPROVED_ROSTER_ACCESS_CHANGED';
   title: string;
   message: string;
   deadlineAt?: string;
@@ -526,6 +531,7 @@ export interface DemoPersonaInfo {
   canUploadSupportRoster: boolean;
   canApproveLeavePlan: boolean;
   canModifyApprovedLeave: boolean;
+  canEditApprovedRoster: boolean;
   badgeText: string;
   highlightSummary: string;
   recommendedStartTab: string;

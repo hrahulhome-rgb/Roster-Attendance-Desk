@@ -301,6 +301,11 @@ function hasApprovedLeaveModifyAccess(user: UserRecord): boolean {
   return user.role === 'SUPER_ADMIN' || Boolean(user.canModifyApprovedLeave);
 }
 
+function hasApprovedRosterEditAccess(user: UserRecord): boolean {
+  if (user.role === 'OTHERS') return false;
+  return user.role === 'SUPER_ADMIN' || Boolean(user.canEditApprovedRoster);
+}
+
 function hasAgentRosterUploadAccess(user: UserRecord): boolean {
   return ['SUPER_ADMIN', 'MANAGER', 'WFM'].includes(user.role);
 }
@@ -1374,7 +1379,9 @@ app.get('/api/rosters', (req, res) => {
 
   const isViewOnlyOthers = auth.user.role === 'OTHERS';
   const isSupportStaffScoped =
-    auth.user.role === 'SUPPORT_STAFF' && !hasFinalApprovalAccess(auth.user);
+    auth.user.role === 'SUPPORT_STAFF' &&
+    !hasFinalApprovalAccess(auth.user) &&
+    !hasApprovedRosterEditAccess(auth.user);
   let visibleRosterIds: Set<string> | null = null;
   if (isViewOnlyOthers) {
     const roleByEmp = new Map(db.users.map((u) => [u.empId.toUpperCase(), u.role]));
@@ -1793,6 +1800,11 @@ app.post('/api/rosters', async (req, res) => {
             team: unk.team || 'Unassigned',
             tlId: '',
             status: 'ACTIVE',
+            canFinalApprove: false,
+            canUploadSupportRoster: false,
+            canApproveLeavePlan: false,
+            canModifyApprovedLeave: false,
+            canEditApprovedRoster: false,
             passwordHash: hash,
             salt,
             mustChangePwd: true,
@@ -1973,9 +1985,12 @@ app.get('/api/rosters/:id', (req, res) => {
     { shift: string; originalShift: string; changed: boolean; pendingReqId: string }
   > = {};
 
-  // Agents (unless granted Final Approval access by Super Admin) view their own schedule plus ALL TLs,
+  // Agents (unless granted Final Approval or Real-Time Roster Edit access by Super Admin) view their own schedule plus ALL TLs,
   // Workforce Planners (WFM), Operations Managers, and Support Staff (never other Agents).
-  const applyAgentFilter = auth.user.role === 'AGENT' && !hasFinalApprovalAccess(auth.user);
+  const applyAgentFilter =
+    auth.user.role === 'AGENT' &&
+    !hasFinalApprovalAccess(auth.user) &&
+    !hasApprovedRosterEditAccess(auth.user);
   const agentAllowedIds = new Set<string>([auth.user.empId.toUpperCase()]);
   if (applyAgentFilter) {
     for (const u of db.users) {
@@ -1985,10 +2000,12 @@ app.get('/api/rosters/:id', (req, res) => {
     }
   }
 
-  // Support Staff (unless granted Final Approval access by Super Admin) view strictly:
+  // Support Staff (unless granted Final Approval or Real-Time Roster Edit access by Super Admin) view strictly:
   // their own schedule + all Support Staff / Leadership shifts + their reporting manager's Agents' shifts.
   const applySupportStaffFilter =
-    auth.user.role === 'SUPPORT_STAFF' && !hasFinalApprovalAccess(auth.user);
+    auth.user.role === 'SUPPORT_STAFF' &&
+    !hasFinalApprovalAccess(auth.user) &&
+    !hasApprovedRosterEditAccess(auth.user);
   const supportStaffAllowedIds = applySupportStaffFilter
     ? getSupportStaffAllowedEmpIds(db, auth.user)
     : null;
@@ -2016,6 +2033,7 @@ app.get('/api/rosters/:id', (req, res) => {
         canUploadSupportRoster: false,
         canApproveLeavePlan: false,
         canModifyApprovedLeave: false,
+        canEditApprovedRoster: false,
         mustChangePwd: false,
         failedAttempts: 0,
         lockedUntil: '',
@@ -2332,10 +2350,17 @@ app.post('/api/rosters/:id/tl-confirm-final', async (req, res) => {
   }
 });
 
-// Operations Manager ONLY: Directly update an agent's shift (works before or after 48h / finalized)
+// Super Admin or authorized user (canEditApprovedRoster): Directly update a shift in real time (including on APPROVED rosters)
 app.post('/api/rosters/:id/manager-shift-update', async (req, res) => {
-  const auth = requireAuth(req, res, ['MANAGER']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
+  if (!hasApprovedRosterEditAccess(auth.user)) {
+    res.status(403).json({
+      ok: false,
+      error: 'You do not have Real-Time Approved Roster Edit access. Contact Super Admin.',
+    });
+    return;
+  }
 
   try {
     const empId = String(req.body?.empId || '').trim().toUpperCase();
@@ -2348,9 +2373,16 @@ app.post('/api/rosters/:id/manager-shift-update', async (req, res) => {
       return;
     }
     if (!reason) {
-      res.status(400).json({ ok: false, error: 'An audit reason is required to update an agent shift.' });
+      res.status(400).json({ ok: false, error: 'An audit reason is required to update a shift.' });
       return;
     }
+
+    const actorRoleLabel =
+      auth.user.role === 'SUPER_ADMIN'
+        ? 'Super Admin'
+        : auth.user.role === 'MANAGER'
+          ? 'Operations Manager'
+          : 'Authorized Roster Editor';
 
     const result = await withLock(() => {
       const db = loadDb();
@@ -2384,10 +2416,10 @@ app.post('/api/rosters/:id/manager-shift-update', async (req, res) => {
         db,
         auth.user.empId,
         auth.user.role,
-        'MANAGER_DIRECT_SHIFT_UPDATE',
+        'REALTIME_ROSTER_SHIFT_UPDATE',
         'RosterShift',
         `${roster.rosterId}:${cell.empId}:${cell.date}`,
-        `Operations Manager updated ${emp?.name || empId} on ${date}: ${oldShift} -> ${normShift} | Reason: ${reason}`,
+        `${actorRoleLabel} (${auth.user.name}) updated ${emp?.name || empId} on ${date} (${roster.status} roster): ${oldShift} -> ${normShift} | Reason: ${reason}`,
       );
 
       const targetEmpIds = [empId];
@@ -2403,8 +2435,8 @@ app.post('/api/rosters/:id/manager-shift-update', async (req, res) => {
         db,
         'MANAGER_SHIFT_UPDATED',
         notifyEmails,
-        `[Roster & Attendance Desk] Shift Updated by Operations Manager (${date})`,
-        `Operations Manager ${auth.user.name} updated ${emp?.name || empId}'s shift on ${date} from ${oldShift} to ${normShift}. Reason: ${reason}`,
+        `[Roster & Attendance Desk] Shift Updated by ${actorRoleLabel} (${date})`,
+        `${actorRoleLabel} ${auth.user.name} updated ${emp?.name || empId}'s shift on ${date} from ${oldShift} to ${normShift}. Reason: ${reason}`,
       );
 
       createUserAlert(db, {
@@ -2413,7 +2445,7 @@ app.post('/api/rosters/:id/manager-shift-update', async (req, res) => {
         event: 'MANAGER_SHIFT_CHANGED',
         targetEmpIds,
         title: `Shift Updated for ${date}`,
-        message: `Operations Manager ${auth.user.name} updated ${emp?.name || empId} (${empId}) on ${date} from ${oldShift} to ${normShift}. Reason: ${reason}`,
+        message: `${actorRoleLabel} ${auth.user.name} updated ${emp?.name || empId} (${empId}) on ${date} from ${oldShift} to ${normShift}. Reason: ${reason}`,
         createdBy: auth.user.empId,
         createdByName: auth.user.name,
         requiresPopup: false,
@@ -2425,14 +2457,21 @@ app.post('/api/rosters/:id/manager-shift-update', async (req, res) => {
 
     res.json({ ok: true, data: result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Manager shift update failed.' });
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Real-time shift update failed.' });
   }
 });
 
-// Operations Manager ONLY: Directly swap shifts between two rostered agents on a date
+// Super Admin or authorized user (canEditApprovedRoster): Directly swap shifts between two rostered staff on a date
 app.post('/api/rosters/:id/manager-shift-swap', async (req, res) => {
-  const auth = requireAuth(req, res, ['MANAGER']);
+  const auth = requireAuth(req, res, ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT']);
   if (!auth) return;
+  if (!hasApprovedRosterEditAccess(auth.user)) {
+    res.status(403).json({
+      ok: false,
+      error: 'You do not have Real-Time Approved Roster Edit access. Contact Super Admin.',
+    });
+    return;
+  }
 
   try {
     const empId = String(req.body?.empId || '').trim().toUpperCase();
@@ -2452,6 +2491,13 @@ app.post('/api/rosters/:id/manager-shift-swap', async (req, res) => {
       res.status(400).json({ ok: false, error: 'An audit reason is required to swap shifts.' });
       return;
     }
+
+    const actorRoleLabel =
+      auth.user.role === 'SUPER_ADMIN'
+        ? 'Super Admin'
+        : auth.user.role === 'MANAGER'
+          ? 'Operations Manager'
+          : 'Authorized Roster Editor';
 
     const result = await withLock(() => {
       const db = loadDb();
@@ -2491,10 +2537,10 @@ app.post('/api/rosters/:id/manager-shift-swap', async (req, res) => {
         db,
         auth.user.empId,
         auth.user.role,
-        'MANAGER_DIRECT_SWAP',
+        'REALTIME_ROSTER_SHIFT_SWAP',
         'RosterShift',
         `${roster.rosterId}:${empId}<->${peerEmpId}:${date}`,
-        `Operations Manager swapped ${empA?.name || empId} (${oldA} -> ${oldB}) with ${empB?.name || peerEmpId} (${oldB} -> ${oldA}) on ${date} | Reason: ${reason}`,
+        `${actorRoleLabel} (${auth.user.name}) swapped ${empA?.name || empId} (${oldA} -> ${oldB}) with ${empB?.name || peerEmpId} (${oldB} -> ${oldA}) on ${date} (${roster.status} roster) | Reason: ${reason}`,
       );
 
       const targetEmpIds = new Set<string>([empId, peerEmpId]);
@@ -2512,8 +2558,8 @@ app.post('/api/rosters/:id/manager-shift-swap', async (req, res) => {
         db,
         'MANAGER_SHIFT_SWAPPED',
         notifyEmails,
-        `[Roster & Attendance Desk] Shift Swapped by Operations Manager (${date})`,
-        `Operations Manager ${auth.user.name} swapped shifts on ${date} between ${empA?.name || empId} (now ${oldB}) and ${empB?.name || peerEmpId} (now ${oldA}). Reason: ${reason}`,
+        `[Roster & Attendance Desk] Shift Swapped by ${actorRoleLabel} (${date})`,
+        `${actorRoleLabel} ${auth.user.name} swapped shifts on ${date} between ${empA?.name || empId} (now ${oldB}) and ${empB?.name || peerEmpId} (now ${oldA}). Reason: ${reason}`,
       );
 
       createUserAlert(db, {
@@ -2522,7 +2568,7 @@ app.post('/api/rosters/:id/manager-shift-swap', async (req, res) => {
         event: 'MANAGER_SHIFT_CHANGED',
         targetEmpIds: Array.from(targetEmpIds),
         title: `Shift Swapped for ${date}`,
-        message: `Operations Manager ${auth.user.name} swapped shifts on ${date}: ${empA?.name || empId} is now ${oldB}, and ${empB?.name || peerEmpId} is now ${oldA}. Reason: ${reason}`,
+        message: `${actorRoleLabel} ${auth.user.name} swapped shifts on ${date}: ${empA?.name || empId} is now ${oldB}, and ${empB?.name || peerEmpId} is now ${oldA}. Reason: ${reason}`,
         createdBy: auth.user.empId,
         createdByName: auth.user.name,
         requiresPopup: false,
@@ -2538,7 +2584,7 @@ app.post('/api/rosters/:id/manager-shift-swap', async (req, res) => {
 
     res.json({ ok: true, data: result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Manager shift swap failed.' });
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Real-time shift swap failed.' });
   }
 });
 
@@ -3833,6 +3879,7 @@ app.post('/api/users', async (req, res) => {
       canUploadSupportRoster,
       canApproveLeavePlan,
       canModifyApprovedLeave,
+      canEditApprovedRoster,
     } = req.body || {};
     const cleanId = String(empId || '').trim().toUpperCase();
     const cleanName = String(name || '').trim();
@@ -3856,6 +3903,11 @@ app.post('/api/users', async (req, res) => {
       : typeof canModifyApprovedLeave === 'boolean'
         ? canModifyApprovedLeave
         : normRole === 'SUPER_ADMIN';
+    const grantEditApprovedRoster = isOthersRole
+      ? false
+      : typeof canEditApprovedRoster === 'boolean'
+        ? canEditApprovedRoster
+        : normRole === 'MANAGER' || normRole === 'SUPER_ADMIN';
 
     if (!cleanId || !cleanName) {
       res.status(400).json({ ok: false, error: 'Employee ID and Name are required.' });
@@ -3890,6 +3942,7 @@ app.post('/api/users', async (req, res) => {
         canUploadSupportRoster: grantSupportRosterUpload,
         canApproveLeavePlan: grantLeavePlanApprove,
         canModifyApprovedLeave: grantModifyApprovedLeave,
+        canEditApprovedRoster: grantEditApprovedRoster,
         passwordHash: hash,
         salt,
         mustChangePwd: true,
@@ -3906,7 +3959,7 @@ app.post('/api/users', async (req, res) => {
         'CREATE_USER',
         'User',
         cleanId,
-        `Created ${cleanName} (${normRole} · ${cleanDesignation}${grantFinalApprove ? ' · Final Approver' : ''}${grantSupportRosterUpload ? ' · Support Roster Upload' : ''}${grantLeavePlanApprove ? ' · Leave Plan Approver' : ''}${grantModifyApprovedLeave ? ' · Approved Leave Editor' : ''})`,
+        `Created ${cleanName} (${normRole} · ${cleanDesignation}${grantFinalApprove ? ' · Final Approver' : ''}${grantSupportRosterUpload ? ' · Support Roster Upload' : ''}${grantLeavePlanApprove ? ' · Leave Plan Approver' : ''}${grantModifyApprovedLeave ? ' · Approved Leave Editor' : ''}${grantEditApprovedRoster ? ' · Real-Time Roster Editor' : ''})`,
       );
       saveDb(db);
       clearTableCache('users');
@@ -3937,6 +3990,7 @@ app.patch('/api/users/:empId', async (req, res) => {
       canUploadSupportRoster,
       canApproveLeavePlan,
       canModifyApprovedLeave,
+      canEditApprovedRoster,
     } = req.body || {};
 
     const result = await withLock(() => {
@@ -3959,6 +4013,7 @@ app.patch('/api/users/:empId', async (req, res) => {
       const prevSupportUpload = Boolean(target.canUploadSupportRoster);
       const prevLeaveApprove = Boolean(target.canApproveLeavePlan);
       const prevModifyApproved = Boolean(target.canModifyApprovedLeave);
+      const prevEditApprovedRoster = Boolean(target.canEditApprovedRoster);
       if (name !== undefined) target.name = String(name).trim() || target.name;
       if (email !== undefined) target.email = String(email).trim().toLowerCase();
       target.role = nextRole;
@@ -3975,6 +4030,7 @@ app.patch('/api/users/:empId', async (req, res) => {
         target.canUploadSupportRoster = false;
         target.canApproveLeavePlan = false;
         target.canModifyApprovedLeave = false;
+        target.canEditApprovedRoster = false;
         if (target.status === 'INACTIVE') {
           destroySessionsForUser(target.empId);
         }
@@ -3991,6 +4047,10 @@ app.patch('/api/users/:empId', async (req, res) => {
         if (typeof canModifyApprovedLeave === 'boolean') {
           target.canModifyApprovedLeave =
             target.role === 'SUPER_ADMIN' ? true : canModifyApprovedLeave;
+        }
+        if (typeof canEditApprovedRoster === 'boolean') {
+          target.canEditApprovedRoster =
+            target.role === 'SUPER_ADMIN' ? true : canEditApprovedRoster;
         }
       }
       target.updatedAt = nowIso();
@@ -4069,6 +4129,25 @@ app.patch('/api/users/:empId', async (req, res) => {
         });
       }
 
+      const nextEditApprovedRoster = Boolean(target.canEditApprovedRoster);
+      if (prevEditApprovedRoster !== nextEditApprovedRoster) {
+        createUserAlert(db, {
+          rosterId: '',
+          rosterTitle: 'Real-Time Roster Edit Access',
+          event: 'APPROVED_ROSTER_ACCESS_CHANGED',
+          targetEmpIds: [target.empId],
+          title: nextEditApprovedRoster
+            ? 'Real-Time Approved Roster Edit Access Granted'
+            : 'Real-Time Approved Roster Edit Access Revoked',
+          message: nextEditApprovedRoster
+            ? `Super Admin (${auth.user.name}) has granted you access to make real-time shift updates and swaps on approved rosters.`
+            : `Super Admin (${auth.user.name}) has revoked your access to make real-time shift updates and swaps on approved rosters.`,
+          createdBy: auth.user.empId,
+          createdByName: auth.user.name,
+          requiresPopup: false,
+        });
+      }
+
       appendAudit(
         db,
         auth.user.empId,
@@ -4076,7 +4155,7 @@ app.patch('/api/users/:empId', async (req, res) => {
         prevRole !== target.role ? 'CHANGE_USER_ROLE' : 'UPDATE_USER',
         'User',
         target.empId,
-        `${prevRole !== target.role ? `Changed role ${prevRole} -> ${target.role}; ` : ''}Updated user (role=${target.role}, designation=${target.designation}, status=${target.status}, team=${target.team}, tlId=${target.tlId}, canFinalApprove=${nextApprove}, canUploadSupportRoster=${nextSupportUpload}, canApproveLeavePlan=${nextLeaveApprove}, canModifyApprovedLeave=${nextModifyApproved})`,
+        `${prevRole !== target.role ? `Changed role ${prevRole} -> ${target.role}; ` : ''}Updated user (role=${target.role}, designation=${target.designation}, status=${target.status}, team=${target.team}, tlId=${target.tlId}, canFinalApprove=${nextApprove}, canUploadSupportRoster=${nextSupportUpload}, canApproveLeavePlan=${nextLeaveApprove}, canModifyApprovedLeave=${nextModifyApproved}, canEditApprovedRoster=${nextEditApprovedRoster})`,
       );
       saveDb(db);
       clearTableCache('users');
@@ -4355,6 +4434,79 @@ app.patch('/api/users/:empId/approved-leave-access', async (req, res) => {
         err instanceof Error
           ? err.message
           : 'Failed to update Approved Leave modification access.',
+    });
+  }
+});
+
+app.patch('/api/users/:empId/approved-roster-access', async (req, res) => {
+  const auth = requireAuth(req, res, ['SUPER_ADMIN']);
+  if (!auth) return;
+
+  if (typeof req.body?.canEditApprovedRoster !== 'boolean') {
+    res.status(400).json({ ok: false, error: 'canEditApprovedRoster boolean is required.' });
+    return;
+  }
+
+  try {
+    const targetId = String(req.params.empId || '').toUpperCase();
+    const grant = Boolean(req.body.canEditApprovedRoster);
+
+    const result = await withLock(() => {
+      const db = loadDb();
+      const target = db.users.find((u) => u.empId.toUpperCase() === targetId);
+      if (!target) throw new Error(`User ${targetId} not found.`);
+      if (grant && target.status !== 'ACTIVE') {
+        throw new Error('Cannot grant Real-Time Approved Roster Edit access to an INACTIVE user.');
+      }
+      if (grant && target.role === 'OTHERS') {
+        throw new Error('View-only "Others" accounts cannot be granted elevated permissions.');
+      }
+      if (!grant && target.role === 'SUPER_ADMIN') {
+        throw new Error('Super Admin always retains Real-Time Approved Roster Edit access.');
+      }
+
+      target.canEditApprovedRoster = grant;
+      target.updatedAt = nowIso();
+
+      appendAudit(
+        db,
+        auth.user.empId,
+        auth.user.role,
+        grant ? 'GRANT_APPROVED_ROSTER_EDIT' : 'REVOKE_APPROVED_ROSTER_EDIT',
+        'User',
+        target.empId,
+        `${grant ? 'Granted' : 'Revoked'} Real-Time Approved Roster Edit access for ${target.name} (${target.empId})`,
+      );
+
+      createUserAlert(db, {
+        rosterId: '',
+        rosterTitle: 'Real-Time Roster Edit Access',
+        event: 'APPROVED_ROSTER_ACCESS_CHANGED',
+        targetEmpIds: [target.empId],
+        title: grant
+          ? 'Real-Time Approved Roster Edit Access Granted'
+          : 'Real-Time Approved Roster Edit Access Revoked',
+        message: grant
+          ? `Super Admin (${auth.user.name}) has granted you access to make real-time shift updates and swaps on approved rosters.`
+          : `Super Admin (${auth.user.name}) has revoked your access to make real-time shift updates and swaps on approved rosters.`,
+        createdBy: auth.user.empId,
+        createdByName: auth.user.name,
+        requiresPopup: false,
+      });
+
+      saveDb(db);
+      clearTableCache('users');
+      return toPublicUser(target);
+    });
+
+    res.json({ ok: true, data: result });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Failed to update Real-Time Approved Roster Edit access.',
     });
   }
 });
@@ -5319,6 +5471,7 @@ app.post('/api/users/import', async (req, res) => {
           canUploadSupportRoster: role === 'MANAGER',
           canApproveLeavePlan: role === 'MANAGER',
           canModifyApprovedLeave: false,
+          canEditApprovedRoster: role === 'MANAGER',
           passwordHash: hash,
           salt,
           mustChangePwd: true,
@@ -5445,6 +5598,7 @@ app.post('/api/users/bulk-modify', async (req, res) => {
                 existingUser.canUploadSupportRoster = false;
                 existingUser.canApproveLeavePlan = false;
                 existingUser.canModifyApprovedLeave = false;
+                existingUser.canEditApprovedRoster = false;
               }
             }
           }
@@ -5472,6 +5626,11 @@ app.post('/api/users/bulk-modify', async (req, res) => {
               changes.push(`Status: ${existingUser.status} → ${rawStatus}`);
               existingUser.status = rawStatus;
               if (rawStatus === 'INACTIVE') {
+                existingUser.canFinalApprove = false;
+                existingUser.canUploadSupportRoster = false;
+                existingUser.canApproveLeavePlan = false;
+                existingUser.canModifyApprovedLeave = false;
+                existingUser.canEditApprovedRoster = false;
                 destroySessionsForUser(existingUser.empId);
               }
             }
@@ -5513,6 +5672,7 @@ app.post('/api/users/bulk-modify', async (req, res) => {
             canUploadSupportRoster: role === 'MANAGER',
             canApproveLeavePlan: role === 'MANAGER',
             canModifyApprovedLeave: false,
+            canEditApprovedRoster: role === 'MANAGER',
             passwordHash: hash,
             salt,
             mustChangePwd: true,
@@ -5592,6 +5752,11 @@ app.post('/api/users/transfer-super-admin', async (req, res) => {
       current.role = 'MANAGER';
       current.updatedAt = now;
       target.role = 'SUPER_ADMIN';
+      target.canFinalApprove = true;
+      target.canUploadSupportRoster = true;
+      target.canApproveLeavePlan = true;
+      target.canModifyApprovedLeave = true;
+      target.canEditApprovedRoster = true;
       target.updatedAt = now;
       db.settings.SUPER_ADMIN_EMPID = target.empId;
       db.settings.SUPER_ADMIN_EMAIL = target.email;

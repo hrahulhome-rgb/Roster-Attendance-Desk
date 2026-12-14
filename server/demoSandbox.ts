@@ -37,6 +37,7 @@ export interface DemoPersonaInfo {
   canUploadSupportRoster: boolean;
   canApproveLeavePlan: boolean;
   canModifyApprovedLeave: boolean;
+  canEditApprovedRoster: boolean;
   badgeText: string;
   highlightSummary: string;
   recommendedStartTab: string;
@@ -217,6 +218,7 @@ function buildDemoUsers(now: string): UserRecord[] {
       canUploadSupportRoster?: boolean;
       canApproveLeavePlan?: boolean;
       canModifyApprovedLeave?: boolean;
+      canEditApprovedRoster?: boolean;
     } = {},
   ): UserRecord => ({
     empId,
@@ -231,6 +233,7 @@ function buildDemoUsers(now: string): UserRecord[] {
     canUploadSupportRoster: Boolean(perms.canUploadSupportRoster),
     canApproveLeavePlan: Boolean(perms.canApproveLeavePlan),
     canModifyApprovedLeave: Boolean(perms.canModifyApprovedLeave),
+    canEditApprovedRoster: Boolean(perms.canEditApprovedRoster),
     passwordHash: '',
     salt: '',
     mustChangePwd: false,
@@ -254,6 +257,7 @@ function buildDemoUsers(now: string): UserRecord[] {
         canUploadSupportRoster: true,
         canApproveLeavePlan: true,
         canModifyApprovedLeave: true,
+        canEditApprovedRoster: true,
       },
     ),
     base(
@@ -269,6 +273,7 @@ function buildDemoUsers(now: string): UserRecord[] {
         canUploadSupportRoster: true,
         canApproveLeavePlan: true,
         canModifyApprovedLeave: true,
+        canEditApprovedRoster: true,
       },
     ),
     base(
@@ -284,6 +289,7 @@ function buildDemoUsers(now: string): UserRecord[] {
         canUploadSupportRoster: true,
         canApproveLeavePlan: true,
         canModifyApprovedLeave: false,
+        canEditApprovedRoster: true,
       },
     ),
     base(
@@ -299,6 +305,7 @@ function buildDemoUsers(now: string): UserRecord[] {
         canUploadSupportRoster: true,
         canApproveLeavePlan: false,
         canModifyApprovedLeave: false,
+        canEditApprovedRoster: false,
       },
     ),
     base('TL001', 'Ananya Verma', 'ananya.verma@demo.vertex.local', 'TL', 'Team Leader', 'Alpha Voice', 'MGR001'),
@@ -925,6 +932,7 @@ function buildPersonaInfo(u: PublicUser): DemoPersonaInfo {
       canUploadSupportRoster: u.canUploadSupportRoster,
       canApproveLeavePlan: u.canApproveLeavePlan,
       canModifyApprovedLeave: u.canModifyApprovedLeave,
+      canEditApprovedRoster: u.canEditApprovedRoster,
       ...meta,
     };
   }
@@ -940,6 +948,7 @@ function buildPersonaInfo(u: PublicUser): DemoPersonaInfo {
     canUploadSupportRoster: u.canUploadSupportRoster,
     canApproveLeavePlan: u.canApproveLeavePlan,
     canModifyApprovedLeave: u.canModifyApprovedLeave,
+    canEditApprovedRoster: u.canEditApprovedRoster,
     badgeText: u.team || u.role,
     highlightSummary:
       u.role === 'AGENT'

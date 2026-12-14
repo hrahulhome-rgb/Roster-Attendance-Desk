@@ -241,7 +241,8 @@ export default function App() {
             prev.canFinalApprove === nextU.canFinalApprove &&
             prev.canUploadSupportRoster === nextU.canUploadSupportRoster &&
             prev.canApproveLeavePlan === nextU.canApproveLeavePlan &&
-            prev.canModifyApprovedLeave === nextU.canModifyApprovedLeave
+            prev.canModifyApprovedLeave === nextU.canModifyApprovedLeave &&
+            prev.canEditApprovedRoster === nextU.canEditApprovedRoster
           ) {
             return prev;
           }
@@ -296,7 +297,11 @@ export default function App() {
       await loadAlerts();
       if (navigateToRoster && alert.rosterId) {
         setSelectedRosterId(alert.rosterId);
-        setActiveTab(user?.role === 'AGENT' && !user?.canFinalApprove ? 'myroster' : 'grid');
+        setActiveTab(
+          user?.role === 'AGENT' && !user?.canFinalApprove && !user?.canEditApprovedRoster
+            ? 'myroster'
+            : 'grid',
+        );
       }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not acknowledge notification.', true);
@@ -345,7 +350,8 @@ export default function App() {
       case 'grid':
         return (
           ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF'].includes(u.role) ||
-          Boolean(u.canFinalApprove)
+          Boolean(u.canFinalApprove) ||
+          Boolean(u.canEditApprovedRoster)
         );
       case 'requests':
         return ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL'].includes(u.role) || Boolean(u.canFinalApprove);
@@ -788,10 +794,11 @@ export default function App() {
     roles: Role[];
     allowFinalApprover?: boolean;
     allowSupportRosterUploader?: boolean;
+    allowApprovedRosterEditor?: boolean;
     count?: number;
   }> = [
     { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT'] },
-    { id: 'grid', label: 'Roster Grid', shortLabel: 'Grid', icon: Table2, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'OTHERS'], allowFinalApprover: true },
+    { id: 'grid', label: 'Roster Grid', shortLabel: 'Grid', icon: Table2, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'OTHERS'], allowFinalApprover: true, allowApprovedRosterEditor: true },
     { id: 'attendance', label: 'Daily Attendance', shortLabel: 'Attend', icon: ClipboardCheck, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM', 'TL', 'SUPPORT_STAFF', 'AGENT', 'OTHERS'] },
     { id: 'upload', label: 'Upload Roster', shortLabel: 'Upload', icon: Upload, roles: ['SUPER_ADMIN', 'MANAGER', 'WFM'], allowSupportRosterUploader: true },
     {
@@ -825,7 +832,8 @@ export default function App() {
     return (
       item.roles.includes(user.role) ||
       (item.allowFinalApprover && user.canFinalApprove) ||
-      (item.allowSupportRosterUploader && user.canUploadSupportRoster)
+      (item.allowSupportRosterUploader && user.canUploadSupportRoster) ||
+      (item.allowApprovedRosterEditor && user.canEditApprovedRoster)
     );
   });
   const currentNav = visibleNav.find((i) => i.id === activeTab) || visibleNav[0];
@@ -1819,6 +1827,22 @@ export default function App() {
                     {user.canModifyApprovedLeave
                       ? 'Granted (Super Admin & explicitly delegated users)'
                       : 'Not Granted (Super Admin decides per user login)'}
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <div className="text-[11px] text-slate-500">
+                    Real-Time Approved Roster Edit Access (Direct Shift Updates &amp; Swaps)
+                  </div>
+                  <div
+                    className={`font-semibold mt-0.5 ${
+                      user.canEditApprovedRoster || user.role === 'SUPER_ADMIN'
+                        ? 'text-teal-700'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {user.canEditApprovedRoster || user.role === 'SUPER_ADMIN'
+                      ? 'Granted (Can update or swap shifts directly on approved rosters)'
+                      : 'Not Granted (Assigned per user by Super Admin)'}
                   </div>
                 </div>
                 <div className="col-span-2">
