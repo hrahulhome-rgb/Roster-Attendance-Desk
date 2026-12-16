@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import {
   apiRequest,
+  appAssetUrl,
   formatRemainingWindow,
   formatTimestamp,
   getAuthToken,
@@ -696,7 +697,7 @@ export default function App() {
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-white border border-slate-300/80 p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
               <img
-                src="/assets/aistudio/vertex_logo_00d085fc.jpg"
+                src={appAssetUrl('assets/aistudio/vertex_logo_00d085fc.jpg')}
                 alt="Vertex Global Services logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"
@@ -892,7 +893,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white border border-slate-300/80 p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
               <img
-                src="/assets/aistudio/vertex_logo_00d085fc.jpg"
+                src={appAssetUrl('assets/aistudio/vertex_logo_00d085fc.jpg')}
                 alt="Vertex Global Services logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"
@@ -1225,7 +1226,7 @@ export default function App() {
             </button>
             <div className="lg:hidden w-8 h-8 rounded-lg bg-white border border-slate-300/80 p-0.5 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
               <img
-                src="/assets/aistudio/vertex_logo_00d085fc.jpg"
+                src={appAssetUrl('assets/aistudio/vertex_logo_00d085fc.jpg')}
                 alt="Vertex Global Services logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"

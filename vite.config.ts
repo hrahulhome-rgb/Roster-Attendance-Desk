@@ -4,8 +4,21 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+function normalizeViteBase(raw?: string): string {
+  const val = String(raw || '').trim();
+  if (!val || val === '/') return '/';
+  if (val === './' || val === '.') return './';
+  return `/${val.replace(/^\/+|\/+$/g, '')}/`;
+}
+
+export default defineConfig(({command}) => {
+  const base = process.env.VITE_BASE_PATH
+    ? normalizeViteBase(process.env.VITE_BASE_PATH)
+    : command === 'build'
+      ? './'
+      : '/';
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),

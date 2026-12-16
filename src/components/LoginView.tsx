@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Lock } from 'lucide-react';
-import { apiRequest, setAuthToken } from '../api';
+import { apiRequest, appAssetUrl, setAuthToken } from '../api';
 import type { AuthStatusData, PublicUser } from '../types';
 
 interface LoginViewProps {
@@ -45,7 +45,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
           <div className="w-9 h-9 rounded-xl bg-white border border-slate-300/80 p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
             <img
-              src="/assets/aistudio/vertex_logo_00d085fc.jpg"
+              src={appAssetUrl('assets/aistudio/vertex_logo_00d085fc.jpg')}
               alt="Vertex Global Services logo"
               referrerPolicy="no-referrer"
               className="w-full h-full object-contain"

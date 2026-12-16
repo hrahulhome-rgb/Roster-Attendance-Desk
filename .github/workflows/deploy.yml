@@ -1,0 +1,98 @@
+name: Deploy Roster Desk to vxone.in/rosterdesk
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Type-check application
+        run: npm run lint
+
+      - name: Build frontend for /rosterdesk subpath
+        run: npm run build:rosterdesk
+
+      - name: Package release archive
+        run: |
+          FILES="dist public server server.ts package.json tsconfig.json vite.config.ts"
+          [ -f package-lock.json ] && FILES="$FILES package-lock.json"
+          tar -czf rosterdesk-release.tar.gz $FILES
+
+      - name: Upload release archive to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          port: ${{ secrets.SERVER_PORT || '22' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: 'rosterdesk-release.tar.gz'
+          target: '/tmp'
+
+      - name: Extract, install, and restart service on server
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          CFG_SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          CFG_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          CFG_BRIDGE_URL: ${{ secrets.GOOGLE_SHEET_BRIDGE_URL }}
+          CFG_BRIDGE_SECRET: ${{ secrets.GOOGLE_SHEET_BRIDGE_SECRET }}
+          CFG_DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          port: ${{ secrets.SERVER_PORT || '22' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: CFG_SESSION_SECRET,CFG_SHEET_ID,CFG_BRIDGE_URL,CFG_BRIDGE_SECRET,CFG_DEPLOY_PATH
+          script: |
+            set -e
+            TARGET_DIR="${CFG_DEPLOY_PATH:-$HOME/rosterdesk}"
+            mkdir -p "$TARGET_DIR"
+            tar -xzf /tmp/rosterdesk-release.tar.gz -C "$TARGET_DIR"
+            rm -f /tmp/rosterdesk-release.tar.gz
+            cd "$TARGET_DIR"
+
+            # Create .env automatically on first deploy if GitHub Secrets were provided
+            if [ ! -f .env ]; then
+              {
+                echo "NODE_ENV=production"
+                echo "PORT=3000"
+                echo "APP_BASE_PATH=/rosterdesk"
+                echo "APP_URL=https://vxone.in/rosterdesk"
+                [ -n "$CFG_SESSION_SECRET" ] && echo "SESSION_SECRET=$CFG_SESSION_SECRET"
+                [ -n "$CFG_SHEET_ID" ] && echo "GOOGLE_SHEET_ID=$CFG_SHEET_ID"
+                [ -n "$CFG_BRIDGE_URL" ] && echo "GOOGLE_SHEET_BRIDGE_URL=$CFG_BRIDGE_URL"
+                [ -n "$CFG_BRIDGE_SECRET" ] && echo "GOOGLE_SHEET_BRIDGE_SECRET=$CFG_BRIDGE_SECRET"
+              } > .env
+            fi
+
+            npm install --no-audit --no-fund
+
+            if command -v pm2 >/dev/null 2>&1; then
+              NODE_ENV=production pm2 restart rosterdesk --update-env || NODE_ENV=production pm2 start "npx tsx server.ts" --name rosterdesk --update-env
+              pm2 save
+            else
+              echo "PM2 not found. Install it once on your server with: npm install -g pm2"
+              exit 1
+            fi

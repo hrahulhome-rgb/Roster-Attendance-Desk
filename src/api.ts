@@ -32,6 +32,34 @@ const PUBLIC_AUTH_PATHS = new Set([
   '/api/auth/logout',
 ]);
 
+export function getAppBasePath(): string {
+  if (typeof window !== 'undefined') {
+    const pathname = window.location.pathname || '/';
+    if (pathname === '/rosterdesk' || pathname.startsWith('/rosterdesk/')) {
+      return '/rosterdesk';
+    }
+  }
+  const viteBase = String(import.meta.env.BASE_URL || '/').trim();
+  if (viteBase && viteBase !== '/' && viteBase !== '.' && viteBase !== './') {
+    const normalized = `/${viteBase.replace(/^\/+|\/+$/g, '')}`;
+    return normalized === '/' ? '' : normalized;
+  }
+  return '';
+}
+
+export function apiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  const base = getAppBasePath();
+  return base ? `${base}${clean}` : clean;
+}
+
+export function appAssetUrl(relativePath: string): string {
+  const clean = relativePath.replace(/^\/+/, '');
+  const base = getAppBasePath();
+  return base ? `${base}/${clean}` : `/${clean}`;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: {
@@ -49,7 +77,7 @@ export async function apiRequest<T>(
     headers.Authorization = `Bearer ${authToken}`;
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method,
     headers,
     credentials: 'same-origin',

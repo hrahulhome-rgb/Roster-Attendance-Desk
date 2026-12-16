@@ -117,10 +117,34 @@ import type {
   UserRecord,
 } from './server/types.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000) || 3000;
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '6mb' }));
+
+const RAW_APP_BASE_PATH = String(process.env.APP_BASE_PATH || '/rosterdesk').trim();
+const APP_SUBPATH_PREFIX =
+  RAW_APP_BASE_PATH && RAW_APP_BASE_PATH !== '/'
+    ? `/${RAW_APP_BASE_PATH.replace(/^\/+|\/+$/g, '')}`
+    : '';
+
+// Support hosting under a subpath (e.g. vxone.in/rosterdesk) as well as root (/)
+app.use((req, res, next) => {
+  if (APP_SUBPATH_PREFIX) {
+    const qIdx = req.url.indexOf('?');
+    const pathname = qIdx >= 0 ? req.url.slice(0, qIdx) : req.url;
+    const query = qIdx >= 0 ? req.url.slice(qIdx) : '';
+    if (pathname === APP_SUBPATH_PREFIX) {
+      res.redirect(301, `${APP_SUBPATH_PREFIX}/${query}`);
+      return;
+    }
+    if (pathname.startsWith(`${APP_SUBPATH_PREFIX}/`)) {
+      const stripped = pathname.slice(APP_SUBPATH_PREFIX.length) || '/';
+      req.url = `${stripped}${query}`;
+    }
+  }
+  next();
+});
 
 // Register the rich isolated Demo DB builder (never touches production DB or Google Sheet)
 registerDemoDbBuilder(buildFullDemoDatabase);
